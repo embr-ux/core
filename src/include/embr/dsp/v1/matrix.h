@@ -13,6 +13,8 @@ struct matrix;
 template <class T, std::size_t N>
 struct matrix<T, N>
 {
+    static_assert(N > 0, "matrix dims must be non zero");
+
     using value_type = T;
     using size_type = std::size_t;
 
@@ -29,6 +31,9 @@ struct matrix<T, N>
 template <class T, std::size_t R, std::size_t C>
 struct matrix<T, R, C>
 {
+    static_assert(R > 0, "matrix rows must be non zero");
+    static_assert(C > 0, "matrix cols must be non zero");
+
     using value_type = T;
     using size_type = std::size_t;
     using row_type = value_type[C];
