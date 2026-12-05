@@ -23,6 +23,9 @@ constexpr matrix<decltype(T{} * U{}), R, C> operator*(
 
     for(std::size_t r = 0; r < R; ++r)
         for(std::size_t c = 0; c < C; ++c)
+            // NOTE: '#pragma GCC unroll N' on this loop measurably helped 4x4 and
+            // larger on esp32/ARM/RISC-V.  Not applied since large 2D matrices
+            // aren't anticipated
             for(std::size_t k = 0; k < K; ++k)
                 result.values[r][c] += lhs.values[r][k] * rhs.values[k][c];
 

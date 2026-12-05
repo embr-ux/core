@@ -175,5 +175,37 @@ TEST_CASE("dsp")
             REQUIRE(m[1][0] == 3);
             REQUIRE(m[1][1] == 8);
         }
+        SECTION("aliased scalar")
+        {
+            // Scalar is taken by value, so using an element of the matrix itself
+            // applies the original value to every element
+            dsp::matrix<int, 3> v{ 3, 4, 5 };
+            v *= v[0];
+
+            REQUIRE(v[0] == 9);
+            REQUIRE(v[1] == 12);
+            REQUIRE(v[2] == 15);
+
+            v += v[0];
+
+            REQUIRE(v[0] == 18);
+            REQUIRE(v[1] == 21);
+            REQUIRE(v[2] == 24);
+
+            dsp::matrix<int, 2, 2> m{{ { 2, 3 }, { 4, 5 } }};
+            m *= m[0][0];
+
+            REQUIRE(m[0][0] == 4);
+            REQUIRE(m[0][1] == 6);
+            REQUIRE(m[1][0] == 8);
+            REQUIRE(m[1][1] == 10);
+
+            m += m[0][0];
+
+            REQUIRE(m[0][0] == 8);
+            REQUIRE(m[0][1] == 10);
+            REQUIRE(m[1][0] == 12);
+            REQUIRE(m[1][1] == 14);
+        }
     }
 }

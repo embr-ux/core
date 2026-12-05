@@ -31,8 +31,10 @@ struct matrix<T, R, C>
     // DEBT: For narrow element types like uint8_t, narrowing the promoted result
     // back down to T wraps mod 2^N rather than clamping (e.g. 200 * 2 = 400 -> 144).
     // Wrap vs clamp is undecided
+    // Scalar is taken by value so it isn't reloaded per element, and so that
+    // aliasing like m *= m[0][0] uses the original value throughout
 
-    constexpr matrix& operator+=(const value_type& s)
+    constexpr matrix& operator+=(value_type s)
     {
         for(size_type r = 0; r < R; ++r)
             for(size_type c = 0; c < C; ++c)
@@ -41,7 +43,7 @@ struct matrix<T, R, C>
         return *this;
     }
 
-    constexpr matrix& operator-=(const value_type& s)
+    constexpr matrix& operator-=(value_type s)
     {
         for(size_type r = 0; r < R; ++r)
             for(size_type c = 0; c < C; ++c)
@@ -50,7 +52,7 @@ struct matrix<T, R, C>
         return *this;
     }
 
-    constexpr matrix& operator*=(const value_type& s)
+    constexpr matrix& operator*=(value_type s)
     {
         for(size_type r = 0; r < R; ++r)
             for(size_type c = 0; c < C; ++c)
@@ -59,7 +61,7 @@ struct matrix<T, R, C>
         return *this;
     }
 
-    constexpr matrix& operator/=(const value_type& s)
+    constexpr matrix& operator/=(value_type s)
     {
         for(size_type r = 0; r < R; ++r)
             for(size_type c = 0; c < C; ++c)
