@@ -5,17 +5,14 @@
 namespace embr::dsp { inline namespace v1 {
 
 /// Low level matrix backed by a plain T array of the given dims, so size and
-/// layout are exactly those of the array.  Only 1D and 2D are specialized;
-/// 3D and beyond are an exercise left to the reader
+/// layout are exactly those of the array.  Only 1D and 2D are specialized
 template <class T, std::size_t... dims>
 struct matrix;
 
-/// 1D: 2, 3 or 4 way column vector backed by a plain T[N] array
+/// 1D: N way column vector backed by a plain T[N] array
 template <class T, std::size_t N>
 struct matrix<T, N>
 {
-    static_assert(N >= 2 && N <= 4, "Only 2, 3 and 4 way vectors are supported");
-
     using value_type = T;
     using size_type = std::size_t;
 
@@ -28,13 +25,10 @@ struct matrix<T, N>
     constexpr const value_type& operator[](size_type i) const { return values[i]; }
 };
 
-/// 2D: R x C (2..4 each) matrix backed by a plain T[R][C] array, row major
+/// 2D: R x C matrix backed by a plain T[R][C] array, row major
 template <class T, std::size_t R, std::size_t C>
 struct matrix<T, R, C>
 {
-    static_assert(R >= 2 && R <= 4, "Only 2, 3 and 4 row matrices are supported");
-    static_assert(C >= 2 && C <= 4, "Only 2, 3 and 4 column matrices are supported");
-
     using value_type = T;
     using size_type = std::size_t;
     using row_type = value_type[C];
