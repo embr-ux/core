@@ -11,15 +11,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [v5.4.4, v5.5.5, v6.0.3, v6.1]
-        target: [esp32, esp32s3, esp32c3, esp32c6]
+        # Pared down to save Actions minutes (private repo, Free plan).
+        # Full set: version [v5.4.4, v5.5.5, v6.0.3, v6.1.1],
+        #           target  [esp32, esp32s3, esp32c3, esp32c6]
+        version: [v6.1.1]
+        target: [esp32, esp32c3]
         include:
         - target: esp32
           qemu: true
         - target: esp32c3
           qemu: true
-        - target: esp32s3
-          qemu: true
+        # Re-enable together with esp32s3 in target above; an include entry
+        # for a target not in the matrix would add a stray job.
+        # - target: esp32s3
+        #   qemu: true
 
     steps:
     - name: Checkout repo
