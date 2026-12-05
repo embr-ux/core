@@ -3,8 +3,9 @@
  *
  * SPDX-License-Identifier: Unlicense OR CC0-1.0
  */
-#include <stdio.h>
 #include <catch2/catch_session.hpp>
+
+#include <stdio.h>
 
 extern "C" void app_main(void)
 {
