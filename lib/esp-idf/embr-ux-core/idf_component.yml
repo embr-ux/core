@@ -1,0 +1,4 @@
+version: "0.1.0"
+description: "embr::ux core"
+dependencies:
+  malachi-iot/estd: "0.8.12"

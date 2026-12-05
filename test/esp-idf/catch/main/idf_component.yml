@@ -1,0 +1,5 @@
+dependencies:
+  espressif/catch2:
+    version: ~3.16
+  embr-ux-core:
+    path: ../../../../lib/esp-idf/embr-ux-core
