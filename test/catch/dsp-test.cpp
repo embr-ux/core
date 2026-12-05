@@ -11,25 +11,25 @@ TEST_CASE("dsp")
 {
     SECTION("layout")
     {
-        static_assert(sizeof(dsp::vector2<uint8_t>) == 2);
-        static_assert(sizeof(dsp::vector3<uint8_t>) == 3);
-        static_assert(sizeof(dsp::vector4<uint8_t>) == 4);
-        static_assert(sizeof(dsp::matrix2<uint8_t>) == 4);
-        static_assert(sizeof(dsp::matrix3<uint8_t>) == 9);
-        static_assert(sizeof(dsp::matrix4<uint8_t>) == 16);
+        static_assert(sizeof(dsp::vector<uint8_t, 2>) == 2);
+        static_assert(sizeof(dsp::vector<uint8_t, 3>) == 3);
+        static_assert(sizeof(dsp::vector<uint8_t, 4>) == 4);
+        static_assert(sizeof(dsp::matrix<uint8_t, 2, 2>) == 4);
+        static_assert(sizeof(dsp::matrix<uint8_t, 3, 3>) == 9);
+        static_assert(sizeof(dsp::matrix<uint8_t, 4, 4>) == 16);
         static_assert(sizeof(dsp::matrix<uint8_t, 3, 4>) == 12);
 
-        static_assert(std::is_trivially_copyable_v<dsp::vector3<uint8_t>>);
-        static_assert(std::is_trivially_copyable_v<dsp::matrix4<uint8_t>>);
-        static_assert(std::is_aggregate_v<dsp::vector3<uint8_t>>);
-        static_assert(std::is_aggregate_v<dsp::matrix4<uint8_t>>);
+        static_assert(std::is_trivially_copyable_v<dsp::vector<uint8_t, 3>>);
+        static_assert(std::is_trivially_copyable_v<dsp::matrix<uint8_t, 4, 4>>);
+        static_assert(std::is_aggregate_v<dsp::vector<uint8_t, 3>>);
+        static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 4, 4>>);
     }
     SECTION("vector")
     {
-        dsp::vector3<uint8_t> v{ 1, 2, 3 };
+        dsp::vector<uint8_t, 3> v{ 1, 2, 3 };
         const auto& cv = v;
 
-        static_assert(dsp::vector3<uint8_t>::size() == 3);
+        static_assert(dsp::vector<uint8_t, 3>::size() == 3);
 
         REQUIRE(v[0] == 1);
         REQUIRE(cv[2] == 3);
@@ -62,7 +62,7 @@ TEST_CASE("dsp")
 
             constexpr auto r = lhs * rhs;
 
-            static_assert(std::is_same_v<decltype(r), const dsp::matrix2<int>>);
+            static_assert(std::is_same_v<decltype(r), const dsp::matrix<int, 2, 2>>);
             static_assert(r[0][0] == 58);
 
             REQUIRE(r[0][1] == 64);
@@ -71,12 +71,12 @@ TEST_CASE("dsp")
         }
         SECTION("matrix * vector")
         {
-            dsp::matrix3<uint8_t> m{{ { 1, 0, 0 }, { 0, 2, 0 }, { 0, 0, 3 } }};
-            dsp::vector3<uint8_t> v{ 255, 255, 255 };
+            dsp::matrix<uint8_t, 3, 3> m{{ { 1, 0, 0 }, { 0, 2, 0 }, { 0, 0, 3 } }};
+            dsp::vector<uint8_t, 3> v{ 255, 255, 255 };
 
             auto r = m * v;
 
-            static_assert(std::is_same_v<decltype(r), dsp::vector3<int>>);
+            static_assert(std::is_same_v<decltype(r), dsp::vector<int, 3>>);
 
             // No uint8_t wraparound, caller decides how to narrow
             REQUIRE(r[0] == 255);
