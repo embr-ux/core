@@ -7,6 +7,54 @@
 
 using namespace embr;
 
+// Exercises every 2D scalar op and verifies every element of every row, guarding
+// the flat walk against being miscompiled.  Scalar comes in through a volatile
+// so the compiler can't constant fold the results
+template <class T, std::size_t R, std::size_t C>
+static void scalar_flat_walk(T scalar)
+{
+    using matrix_type = dsp::matrix<T, R, C>;
+
+    volatile T vs = scalar;
+    const T s = vs;
+
+    matrix_type initial;
+
+    for(std::size_t r = 0; r < R; ++r)
+        for(std::size_t c = 0; c < C; ++c)
+            initial[r][c] = T(r * C + c + 1);
+
+    for(int op = 0; op < 4; ++op)
+    {
+        matrix_type m = initial;
+
+        switch(op)
+        {
+            case 0: m += s; break;
+            case 1: m -= s; break;
+            case 2: m *= s; break;
+            case 3: m /= s; break;
+        }
+
+        for(std::size_t r = 0; r < R; ++r)
+            for(std::size_t c = 0; c < C; ++c)
+            {
+                T expected = initial[r][c];
+
+                switch(op)
+                {
+                    case 0: expected += s; break;
+                    case 1: expected -= s; break;
+                    case 2: expected *= s; break;
+                    case 3: expected /= s; break;
+                }
+
+                INFO("op " << op << " row " << r << " col " << c);
+                REQUIRE(m[r][c] == expected);
+            }
+    }
+}
+
 TEST_CASE("dsp")
 {
     SECTION("layout")
@@ -153,7 +201,7 @@ TEST_CASE("dsp")
             static_assert(v[0] == 4);
             static_assert(v[1] == 7);
 
-            // 2D scalar ops are not constexpr, see DEBT on flat walk
+            // 2D scalar ops are not constexpr, see flat walk comment
         }
         SECTION("uint8_t wrap")
         {
@@ -174,6 +222,24 @@ TEST_CASE("dsp")
 
             REQUIRE(m[1][0] == 3);
             REQUIRE(m[1][1] == 8);
+        }
+        SECTION("2d flat walk")
+        {
+            scalar_flat_walk<float, 2, 3>(1.5f);
+            scalar_flat_walk<float, 3, 3>(-2.0f);
+            scalar_flat_walk<float, 4, 4>(0.25f);
+            scalar_flat_walk<float, 3, 5>(3.0f);
+
+            scalar_flat_walk<int32_t, 2, 3>(3);
+            scalar_flat_walk<int32_t, 3, 3>(-7);
+            scalar_flat_walk<int32_t, 4, 4>(5);
+            scalar_flat_walk<int32_t, 3, 5>(2);
+
+            // Includes wrap, see DEBT on wrap vs clamp
+            scalar_flat_walk<uint8_t, 2, 3>(3);
+            scalar_flat_walk<uint8_t, 3, 3>(7);
+            scalar_flat_walk<uint8_t, 4, 4>(20);
+            scalar_flat_walk<uint8_t, 3, 5>(2);
         }
         SECTION("aliased scalar")
         {

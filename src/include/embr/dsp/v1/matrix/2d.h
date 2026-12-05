@@ -33,10 +33,8 @@ struct matrix<T, R, C>
     // Wrap vs clamp is undecided
     // Scalar is taken by value so it isn't reloaded per element, and so that
     // aliasing like m *= m[0][0] uses the original value throughout
-    // DEBT: These walk values[0] for R * C elements, intentionally running past
-    // the first row into subsequent ones.  Rows are contiguous so this is fine
-    // at runtime, but it's technically UB (out of bounds of the row subarray)
-    // and so these ops are not constexpr.  Relied upon for single loop codegen
+    // Technically UB to walk past values[0], thus not constexpr.  Fine in
+    // practice due to contiguous nested array layout
 
     matrix& operator+=(value_type s)
     {
