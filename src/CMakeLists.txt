@@ -8,6 +8,8 @@ project(embr-ux-core VERSION 0.1.0 LANGUAGES CXX
 include(../tools/cmake/setvars.cmake)
 
 CPMAddPackage("gh:malachi-iot/estdlib@0.8.12")
+# Same embr pin as embr-iot/coap
+CPMAddPackage("gh:malachi-iot/embr#5ebae8e296962df9e9b44a99eab477cb3b06f132")
 
 set(INTERFACE_NAME ${PROJECT_NAME})
 
@@ -20,6 +22,6 @@ target_sources(${INTERFACE_NAME} INTERFACE ${SOURCE_FILES})
 
 target_compile_features(${INTERFACE_NAME} INTERFACE cxx_std_17)
 
-target_link_libraries(${INTERFACE_NAME} INTERFACE estd)
+target_link_libraries(${INTERFACE_NAME} INTERFACE estd embr-interface)
 
 target_include_directories(${INTERFACE_NAME} INTERFACE include)
