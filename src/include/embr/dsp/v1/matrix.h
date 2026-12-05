@@ -1,15 +1,36 @@
 #pragma once
 
-#include "vector.h"
-
 #include <cstddef>
 
 namespace embr::dsp { inline namespace v1 {
 
-/// Low level R x C (2..4 each) matrix backed by a plain T[R][C] array,
-/// row major
-template <class T, std::size_t R, std::size_t C = R>
-struct matrix
+/// Low level matrix backed by a plain T array of the given dims, so size and
+/// layout are exactly those of the array.  Only 1D and 2D are specialized;
+/// 3D and beyond are an exercise left to the reader
+template <class T, std::size_t... dims>
+struct matrix;
+
+/// 1D: 2, 3 or 4 way column vector backed by a plain T[N] array
+template <class T, std::size_t N>
+struct matrix<T, N>
+{
+    static_assert(N >= 2 && N <= 4, "Only 2, 3 and 4 way vectors are supported");
+
+    using value_type = T;
+    using size_type = std::size_t;
+
+    // Public so that we remain an aggregate
+    value_type values[N];
+
+    static constexpr size_type size() { return N; }
+
+    constexpr value_type& operator[](size_type i) { return values[i]; }
+    constexpr const value_type& operator[](size_type i) const { return values[i]; }
+};
+
+/// 2D: R x C (2..4 each) matrix backed by a plain T[R][C] array, row major
+template <class T, std::size_t R, std::size_t C>
+struct matrix<T, R, C>
 {
     static_assert(R >= 2 && R <= 4, "Only 2, 3 and 4 row matrices are supported");
     static_assert(C >= 2 && C <= 4, "Only 2, 3 and 4 column matrices are supported");
@@ -51,17 +72,17 @@ constexpr matrix<decltype(T{} * U{}), R, C> operator*(
     return result;
 }
 
-/// Matrix * column vector.  Same element type rules as matrix * matrix
+/// 2D matrix * 1D column vector.  Same element type rules as 2D * 2D
 // DEBT: For narrow element types like uint8_t, narrowing the promoted result
 // back down to T wraps mod 2^N rather than clamping (e.g. 200 * 2 = 400 -> 144).
 // Wrap vs clamp is undecided
 template <class T, class U, std::size_t R, std::size_t C>
-constexpr vector<decltype(T{} * U{}), R> operator*(
-    const matrix<T, R, C>& lhs, const vector<U, C>& rhs)
+constexpr matrix<decltype(T{} * U{}), R> operator*(
+    const matrix<T, R, C>& lhs, const matrix<U, C>& rhs)
 {
     using value_type = decltype(T{} * U{});
 
-    vector<value_type, R> result{};
+    matrix<value_type, R> result{};
 
     for(std::size_t r = 0; r < R; ++r)
         for(std::size_t c = 0; c < C; ++c)
