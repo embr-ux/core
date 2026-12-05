@@ -19,6 +19,12 @@ TEST_CASE("dsp")
         static_assert(sizeof(dsp::matrix<uint8_t, 4, 4>) == 16);
         static_assert(sizeof(dsp::matrix<uint8_t, 3, 4>) == 12);
 
+        // Exactly the plain array, no base or padding overhead
+        static_assert(sizeof(dsp::matrix<uint16_t, 3>) == sizeof(uint16_t[3]));
+        static_assert(sizeof(dsp::matrix<int, 4>) == sizeof(int[4]));
+        static_assert(sizeof(dsp::matrix<float, 3, 3>) == sizeof(float[3][3]));
+        static_assert(sizeof(dsp::matrix<int16_t, 2, 4>) == sizeof(int16_t[2][4]));
+
         static_assert(std::is_trivially_copyable_v<dsp::matrix<uint8_t, 3>>);
         static_assert(std::is_trivially_copyable_v<dsp::matrix<uint8_t, 4, 4>>);
         static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 3>>);
@@ -83,6 +89,91 @@ TEST_CASE("dsp")
             REQUIRE(r[0] == 255);
             REQUIRE(r[1] == 510);
             REQUIRE(r[2] == 765);
+        }
+    }
+    SECTION("scalar")
+    {
+        SECTION("1d")
+        {
+            dsp::matrix<int, 3> v{ 2, 4, 6 };
+
+            REQUIRE(&(v += 1) == &v);
+            REQUIRE(v[0] == 3);
+            REQUIRE(v[2] == 7);
+
+            v -= 3;
+            REQUIRE(v[0] == 0);
+            REQUIRE(v[1] == 2);
+
+            v *= 5;
+            REQUIRE(v[1] == 10);
+            REQUIRE(v[2] == 20);
+
+            v /= 2;
+            REQUIRE(v[0] == 0);
+            REQUIRE(v[1] == 5);
+            REQUIRE(v[2] == 10);
+        }
+        SECTION("2d")
+        {
+            dsp::matrix<int, 2, 3> m{{ { 1, 2, 3 }, { 4, 5, 6 } }};
+
+            REQUIRE(&(m *= 2) == &m);
+            REQUIRE(m[0][0] == 2);
+            REQUIRE(m[1][2] == 12);
+
+            m += 1;
+            REQUIRE(m[0][1] == 5);
+            REQUIRE(m[1][0] == 9);
+
+            m -= 1;
+            m /= 2;
+            REQUIRE(m[0][0] == 1);
+            REQUIRE(m[1][2] == 6);
+        }
+        SECTION("constexpr")
+        {
+            constexpr auto v = []
+            {
+                dsp::matrix<int, 2> v{ 1, 2 };
+                v *= 3;
+                v += 1;
+                return v;
+            }();
+
+            static_assert(v[0] == 4);
+            static_assert(v[1] == 7);
+
+            constexpr auto m = []
+            {
+                dsp::matrix<int, 2, 2> m{{ { 8, 4 }, { 2, 6 } }};
+                m /= 2;
+                m -= 1;
+                return m;
+            }();
+
+            static_assert(m[0][0] == 3);
+            static_assert(m[1][1] == 2);
+        }
+        SECTION("uint8_t wrap")
+        {
+            // Documents current behavior, see DEBT on wrap vs clamp
+            dsp::matrix<uint8_t, 2> v{ 200, 100 };
+            v *= 2;
+
+            REQUIRE(v[0] == 144);
+            REQUIRE(v[1] == 200);
+
+            dsp::matrix<uint8_t, 2, 2> m{{ { 0, 10 }, { 250, 255 } }};
+            m -= 1;
+
+            REQUIRE(m[0][0] == 255);
+            REQUIRE(m[0][1] == 9);
+
+            m += 10;
+
+            REQUIRE(m[1][0] == 3);
+            REQUIRE(m[1][1] == 8);
         }
     }
 }

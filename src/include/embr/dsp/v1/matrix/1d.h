@@ -23,6 +23,42 @@ struct matrix<T, N>
     constexpr value_type& operator[](size_type i) { return values[i]; }
     constexpr const value_type& operator[](size_type i) const { return values[i]; }
 
+    // Scalar compound ops, applied to every element
+    // DEBT: For narrow element types like uint8_t, narrowing the promoted result
+    // back down to T wraps mod 2^N rather than clamping (e.g. 200 * 2 = 400 -> 144).
+    // Wrap vs clamp is undecided
+
+    constexpr matrix& operator+=(const value_type& s)
+    {
+        for(size_type i = 0; i < N; ++i)
+            values[i] += s;
+
+        return *this;
+    }
+
+    constexpr matrix& operator-=(const value_type& s)
+    {
+        for(size_type i = 0; i < N; ++i)
+            values[i] -= s;
+
+        return *this;
+    }
+
+    constexpr matrix& operator*=(const value_type& s)
+    {
+        for(size_type i = 0; i < N; ++i)
+            values[i] *= s;
+
+        return *this;
+    }
+
+    constexpr matrix& operator/=(const value_type& s)
+    {
+        for(size_type i = 0; i < N; ++i)
+            values[i] /= s;
+
+        return *this;
+    }
 };
 
 }}
