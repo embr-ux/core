@@ -1,15 +1,15 @@
+#include <embr/ux/property.h>
+
+#include <embr/mem/v1/block.h>
+#include <embr/mem/v1/pool.hpp>
+
 #include <catch2/catch_all.hpp>
 
 #include <string_view>
 
-#include <embr/mem/v1/pool.hpp>
-#include <embr/mem/v1/block.h>
-
-#include <embr/ux/property.h>
-
 using namespace embr::ux;
 
-namespace embr { namespace ux { namespace props {
+namespace embr::ux::props {
 
 inline constexpr const char age[] = "age";
 inline constexpr const char volume[] = "volume";
@@ -17,12 +17,12 @@ inline constexpr const char exp4[] = "exp4";
 inline constexpr const char age_dup[] = "age";
 
 template <>
-struct traits<age> : traits_base { typedef int type; };
+struct traits<age> : traits_base { using type = int; };
 
 template <>
 struct traits<volume> : traits_base
 {
-    typedef float type;
+    using type = float;
     static constexpr rfc has_from = rfc::should_not;
 };
 
@@ -36,7 +36,7 @@ struct traits<exp4> : simple_traits<std::string_view, rfc2119::should_not> {};
 // This variant is just for human readability and has no direct effect on functionality
 EMBR_UX_NAMED_PROPERTY(exp6, "embr.ux.exp6", const char*)
 
-}}}
+}
 
 namespace foreign {
 
@@ -53,7 +53,7 @@ struct embr::ux::props::traits<foreign::exp7> :
     simple_traits<char, rfc2119::must_not> {};
 
 template <>
-struct embr::ux::props::traits<props::age_dup> : traits_base { typedef char type; };
+struct embr::ux::props::traits<props::age_dup> : traits_base { using type = char; };
 
 using namespace props;
 using pool_type = embr::mem::v1::layer1::pool<2048, 8>;

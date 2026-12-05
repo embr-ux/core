@@ -1,7 +1,7 @@
 #pragma once
 
-#include <estd/type_traits.h>
-#include <utility>
+#include "changed.h"
+#include "property.h"
 
 // DEBT: concepts.h up front, since lock-handle.h (via unique-handle.h) needs
 // mem concepts visible when ESTD_CPP_CONCEPT is active (c++20 and up)
@@ -9,10 +9,11 @@
 #include <embr/mem/v1/unique-handle.h>
 #include <embr/mem/v1/functional/list.h>
 
-#include "changed.h"
-#include "property.h"
+#include <estd/type_traits.h>
 
-namespace embr { namespace ux { namespace property {
+#include <utility>
+
+namespace embr::ux::property {
 
 namespace internal {
 
@@ -51,7 +52,7 @@ class provider
     template <const char* prop, class Verify>
     friend class property;
 
-    typedef mem::v1::funclist<void(const ux::property::changed<>&), Pool, pool> funclist_type;
+    using funclist_type = mem::v1::funclist<void(const ux::property::changed<>&), Pool, pool>;
 
 protected:
     /// Assign and emit changed signal only on change, routing through 'property',
@@ -79,7 +80,7 @@ protected:
     template <const char* prop, class Dest, class New>
     void set(Dest& dest, New&& value)
     {
-        typedef typename props::traits<prop>::type value_type;
+        using value_type = typename props::traits<prop>::type;
 
         static_assert(estd::is_convertible<Dest, value_type>::value &&
             estd::is_convertible<New, value_type>::value,
@@ -107,7 +108,7 @@ protected:
     }
 
 public:
-    typedef typename funclist_type::value_type handle_type;
+    using handle_type = typename funclist_type::value_type;
 
     // DEBT: Open-ended initializer like this not great, in_place_t and similar may be
     // interesting
@@ -120,4 +121,4 @@ public:
     funclist_type property_changed;
 };
 
-}}}
+}

@@ -2,7 +2,7 @@
 
 #include <estd/policy/rfc.h>
 
-namespace embr { namespace ux {
+namespace embr::ux {
 
 using rfc2119 = estd::internal::rfc::rfc2119;
 
@@ -48,4 +48,4 @@ class provider;
 
 }
 
-}}
+}

@@ -1,6 +1,6 @@
-#include <catch2/catch_all.hpp>
-
 #include <embr/ux/service.h>
+
+#include <catch2/catch_all.hpp>
 
 // esp-idf catch2 project enables embr's global gc pool specifically so that
 // these aliases get exercised
@@ -12,11 +12,11 @@
 
 using namespace embr::ux;
 
-namespace embr { namespace ux { namespace props {
+namespace embr::ux::props {
 
 EMBR_UX_PROPERTY(freertos_level, int)
 
-}}}
+}
 
 class freertos_bag : public property::freertos::provider
 {

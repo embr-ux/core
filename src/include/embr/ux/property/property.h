@@ -1,12 +1,13 @@
 #pragma once
 
-#include <estd/type_traits.h>
-#include <utility>
-
 #include "fwd.h"
 #include "traits.h"
 
-namespace embr { namespace ux { namespace property {
+#include <estd/type_traits.h>
+
+#include <utility>
+
+namespace embr::ux::property {
 
 /// See fwd.h for class documentation
 template <const char* prop, class Verify>
@@ -15,11 +16,11 @@ class property
 public:
     static constexpr const char* name = prop;
 
-    typedef props::traits<prop> traits;
+    using traits = props::traits<prop>;
 
     static_assert(traits::is_specialized, "Property is missing its traits");
 
-    typedef typename traits::type value_type;
+    using value_type = typename traits::type;
 
     static_assert(
         estd::is_void<Verify>::value ||
@@ -48,4 +49,4 @@ public:
     constexpr operator const value_type&() const { return value_; }
 };
 
-}}}
+}

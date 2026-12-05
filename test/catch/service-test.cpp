@@ -1,9 +1,9 @@
-#include <catch2/catch_all.hpp>
-
-#include <embr/mem/v1/pool.hpp>
-#include <embr/mem/v1/block.h>
-
 #include <embr/ux/service.h>
+
+#include <embr/mem/v1/block.h>
+#include <embr/mem/v1/pool.hpp>
+
+#include <catch2/catch_all.hpp>
 
 using namespace embr::ux;
 

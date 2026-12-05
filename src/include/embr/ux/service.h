@@ -1,11 +1,11 @@
 #pragma once
 
-#include <embr/service/v2/enum.h>
-
 #include "property.h"
 #include "property/freertos.h"
 
-namespace embr { namespace ux {
+#include <embr/service/v2/enum.h>
+
+namespace embr::ux {
 
 namespace props {
 
@@ -22,8 +22,8 @@ class service :
     public property::provider<Pool, pool>,
     public embr::service::v2::detail::service
 {
-    typedef property::provider<Pool, pool> provider_type;
-    typedef embr::service::v2::detail::service base_type;
+    using provider_type = property::provider<Pool, pool>;
+    using base_type = embr::service::v2::detail::service;
 
     const char* name_;
 
@@ -65,9 +65,9 @@ constexpr bool is_started(const service<Pool, pool>& s)
 namespace freertos {
 
 /// service bound to embr's FreeRTOS global gc pool
-typedef ux::service<property::freertos::global_pool_type, &mem::freertos::global_pool> service;
+using service = ux::service<property::freertos::global_pool_type, &mem::freertos::global_pool>;
 
 }
 #endif
 
-}}
+}

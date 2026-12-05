@@ -1,10 +1,10 @@
 #pragma once
 
-#include <estd/type_traits.h>
-
 #include "fwd.h"
 
-namespace embr { namespace ux { namespace props {
+#include <estd/type_traits.h>
+
+namespace embr::ux::props {
 
 // "inline" part of "inline constexpr const char" is critical so that
 // compile-time pointer addresses don't vary per TU
@@ -15,7 +15,7 @@ namespace embr { namespace ux { namespace props {
 #define EMBR_UX_NAMED_PROPERTY(var_name, prop, var_type)    \
 inline constexpr const char var_name[] = prop;              \
 template <> struct traits<var_name> :                       \
-    traits_base { typedef var_type type; };
+    traits_base { using type = var_type; };
 
 // Named properties are purely stylistic.  If you prefer more succinct,
 // system can use variable name as 'prop' just fine
@@ -37,7 +37,7 @@ struct traits
 
 struct traits_base
 {
-    typedef rfc2119 rfc;
+    using rfc = rfc2119;
 
     static constexpr bool is_specialized = true;
 
@@ -57,4 +57,4 @@ struct simple_traits : traits_base, estd::type_identity<T>
     static constexpr rfc has_from = has_from_;
 };
 
-}}}
+}

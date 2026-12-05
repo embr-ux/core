@@ -1,15 +1,15 @@
 #pragma once
 
-#include <cassert>
-
-#include <estd/optional.h>
-#include <estd/type_traits.h>
-#include <utility>
-
 #include "fwd.h"
 #include "traits.h"
 
-namespace embr { namespace ux {
+#include <estd/optional.h>
+#include <estd/type_traits.h>
+
+#include <cassert>
+#include <utility>
+
+namespace embr::ux {
 
 namespace internal {
 
@@ -40,8 +40,8 @@ template <class Traits>
 class changed<Traits, false>
 {
 public:
-    typedef Traits traits;
-    typedef typename traits::type value_type;
+    using traits = Traits;
+    using value_type = typename traits::type;
 
     value_type to;
 
@@ -56,12 +56,12 @@ protected:
 template <class Traits>
 class changed<Traits, true> : public changed<Traits, false>
 {
-    typedef changed<Traits, false> base_type;
+    using base_type = changed<Traits, false>;
 
 public:
-    typedef rfc2119 rfc;
-    typedef Traits traits;
-    typedef typename traits::type value_type;
+    using rfc = rfc2119;
+    using traits = Traits;
+    using value_type = typename traits::type;
 
     // Not all properties need support a 'has_from' in the change event, but if
     // we specialize on this particular changed event then a minimum is required
@@ -69,10 +69,10 @@ public:
 
     // Property may register its from as optional, in which case our from_type
     // follows suit and is optional too
-    typedef typename estd::conditional<
+    using from_type = typename estd::conditional<
         (traits::has_from >= rfc::should),
         value_type,
-        estd::optional<value_type> >::type from_type;
+        estd::optional<value_type> >::type;
 
     from_type from;
 
@@ -103,7 +103,7 @@ public:
 template <>
 class changed<nullptr> : public ux::internal::named<const char*>
 {
-    typedef ux::internal::named<const char*> base_type;
+    using base_type = ux::internal::named<const char*>;
 
 protected:
     template <class String>
@@ -148,10 +148,10 @@ template <const char* prop, class Traits>
 class changed : public changed<>,
     public internal::changed<Traits, (Traits::has_from > rfc2119::must_not)>
 {
-    typedef internal::changed<Traits, (Traits::has_from > rfc2119::must_not)> base_type;
+    using base_type = internal::changed<Traits, (Traits::has_from > rfc2119::must_not)>;
 
 public:
-    typedef Traits traits;
+    using traits = Traits;
 
     template <class ...Args>
     explicit constexpr changed(Args&&...args) :
@@ -188,4 +188,4 @@ bool invoke_if(const changed<>& c, F&& f)
 
 }
 
-}}
+}
