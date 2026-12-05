@@ -1,11 +1,12 @@
-#include <embr/ux/dsp.h>
+#include <embr/dsp/v1/matrix.h>
+#include <embr/dsp/v1/vector.h>
 
 #include <catch2/catch_all.hpp>
 
 #include <cstdint>
 #include <type_traits>
 
-using namespace embr::ux;
+using namespace embr;
 
 TEST_CASE("dsp")
 {

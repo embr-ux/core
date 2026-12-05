@@ -1,12 +1,11 @@
 #pragma once
 
-#include "fwd.h"
-
 #include <cstddef>
 
-namespace embr::ux::dsp {
+namespace embr::dsp { inline namespace v1 {
 
-/// See fwd.h for class documentation
+/// Low level 2, 3 and 4 way column vector backed by a plain T[N] array,
+/// so size and layout are exactly those of the array
 template <class T, std::size_t N>
 struct vector
 {
@@ -24,4 +23,4 @@ struct vector
     constexpr const value_type& operator[](size_type i) const { return values[i]; }
 };
 
-}
+}}

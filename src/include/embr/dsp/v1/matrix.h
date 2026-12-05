@@ -1,14 +1,14 @@
 #pragma once
 
-#include "fwd.h"
 #include "vector.h"
 
 #include <cstddef>
 
-namespace embr::ux::dsp {
+namespace embr::dsp { inline namespace v1 {
 
-/// See fwd.h for class documentation
-template <class T, std::size_t R, std::size_t C>
+/// Low level R x C (2..4 each) matrix backed by a plain T[R][C] array,
+/// row major
+template <class T, std::size_t R, std::size_t C = R>
 struct matrix
 {
     static_assert(R >= 2 && R <= 4, "Only 2, 3 and 4 row matrices are supported");
@@ -32,6 +32,9 @@ struct matrix
 /// Whole matrix multiply.  Result element type is that of T * U after usual
 /// arithmetic conversion, so uint8_t * uint8_t yields int and nothing is
 /// silently narrowed.  Narrowing/clamping back down is up to the caller
+// DEBT: For narrow element types like uint8_t, narrowing the promoted result
+// back down to T wraps mod 2^N rather than clamping (e.g. 200 * 2 = 400 -> 144).
+// Wrap vs clamp is undecided
 template <class T, class U, std::size_t R, std::size_t K, std::size_t C>
 constexpr matrix<decltype(T{} * U{}), R, C> operator*(
     const matrix<T, R, K>& lhs, const matrix<U, K, C>& rhs)
@@ -49,6 +52,9 @@ constexpr matrix<decltype(T{} * U{}), R, C> operator*(
 }
 
 /// Matrix * column vector.  Same element type rules as matrix * matrix
+// DEBT: For narrow element types like uint8_t, narrowing the promoted result
+// back down to T wraps mod 2^N rather than clamping (e.g. 200 * 2 = 400 -> 144).
+// Wrap vs clamp is undecided
 template <class T, class U, std::size_t R, std::size_t C>
 constexpr vector<decltype(T{} * U{}), R> operator*(
     const matrix<T, R, C>& lhs, const vector<U, C>& rhs)
@@ -64,4 +70,4 @@ constexpr vector<decltype(T{} * U{}), R> operator*(
     return result;
 }
 
-}
+}}
