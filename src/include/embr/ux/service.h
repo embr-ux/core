@@ -3,6 +3,7 @@
 #include <embr/service/v2/enum.h>
 
 #include "property.h"
+#include "property/freertos.h"
 
 namespace embr { namespace ux {
 
@@ -26,7 +27,7 @@ class service :
 
     const char* name_;
 
-    property::variable<props::service_state> substate_;
+    property::property<props::service_state> substate_;
 
 public:
     // DEBT: Seems we'd want embr to make these public from the get go
@@ -59,5 +60,14 @@ constexpr bool is_started(const service<Pool, pool>& s)
 {
     return s.state() == service<Pool, pool>::Started;
 }
+
+#if FEATURE_EMBR_GLOBAL_GC
+namespace freertos {
+
+/// service bound to embr's FreeRTOS global gc pool
+typedef ux::service<property::freertos::global_pool_type, &mem::freertos::global_pool> service;
+
+}
+#endif
 
 }}

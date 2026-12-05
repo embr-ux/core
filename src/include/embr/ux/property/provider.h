@@ -3,11 +3,14 @@
 #include <estd/type_traits.h>
 #include <utility>
 
+// DEBT: concepts.h up front, since lock-handle.h (via unique-handle.h) needs
+// mem concepts visible when ESTD_CPP_CONCEPT is active (c++20 and up)
+#include <embr/mem/v1/concepts.h>
 #include <embr/mem/v1/unique-handle.h>
 #include <embr/mem/v1/functional/list.h>
 
 #include "changed.h"
-#include "variable.h"
+#include "property.h"
 
 namespace embr { namespace ux { namespace property {
 
@@ -22,9 +25,9 @@ template <const char* prop>
 struct changed_factory<prop, true>
 {
     template <class From, class To>
-    static property::changed<prop> make(const From& from, const To& to)
+    static ux::property::changed<prop> make(const From& from, const To& to)
     {
-        return property::changed<prop>(from, to);
+        return ux::property::changed<prop>(from, to);
     }
 };
 
@@ -32,9 +35,9 @@ template <const char* prop>
 struct changed_factory<prop, false>
 {
     template <class From, class To>
-    static property::changed<prop> make(const From&, const To& to)
+    static ux::property::changed<prop> make(const From&, const To& to)
     {
-        return property::changed<prop>(to);
+        return ux::property::changed<prop>(to);
     }
 };
 
@@ -46,15 +49,15 @@ template <class Pool, Pool* pool>
 class provider
 {
     template <const char* prop, class Verify>
-    friend class variable;
+    friend class property;
 
-    typedef mem::v1::funclist<void(const property::changed<>&), Pool, pool> funclist_type;
+    typedef mem::v1::funclist<void(const ux::property::changed<>&), Pool, pool> funclist_type;
 
 protected:
-    /// Assign and emit changed signal only on change, routing through 'variable',
+    /// Assign and emit changed signal only on change, routing through 'property',
     /// then finally 'update'
     template <const char* prop, class New>
-    void set(variable<prop>& dest, New&& value)
+    void set(property<prop>& dest, New&& value)
     {
         dest.set(this, std::forward<New>(value));
     }
@@ -67,7 +70,7 @@ protected:
     template <const char* prop, class New>
     void changed(New&& value)
     {
-        property::changed<prop> c(std::forward<New>(value));
+        ux::property::changed<prop> c(std::forward<New>(value));
 
         property_changed.invoke(c);
     }
@@ -84,7 +87,7 @@ protected:
 
         // DEBT: Can't yet be const since 'invoke' call below itself
         // isn't const yet
-        property::changed<prop> c = internal::changed_factory<
+        ux::property::changed<prop> c = internal::changed_factory<
             prop,
             (props::traits<prop>::has_from > rfc2119::must_not)>::make(dest, value);
 

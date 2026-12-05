@@ -60,9 +60,9 @@ using pool_type = embr::mem::v1::layer1::pool<2048, 8>;
 
 // Proof that constexpr inline char[] indeed maintains different pointers and specializes
 // to different classes
-static_assert(std::is_same<property::variable<age>::value_type, int>::value, "");
-static_assert(std::is_same<property::variable<age_dup>::value_type, char>::value, "");
-static_assert(property::variable<age>::name != property::variable<age_dup>::name, "");
+static_assert(std::is_same<property::property<age>::value_type, int>::value, "");
+static_assert(std::is_same<property::property<age_dup>::value_type, char>::value, "");
+static_assert(property::property<age>::name != property::property<age_dup>::name, "");
 
 // With RTTI, changed has a virtual destructor and therefore isn't constexpr-able
 #ifndef __cpp_rtti
@@ -78,11 +78,11 @@ class test_bag : public property::provider<Pool, pool>
     using base_type = property::provider<Pool, pool>;
 
     int age_{};
-    property::variable<volume> volume_{};
-    property::variable<foreign::exp7> exp7_{};
+    property::property<volume> volume_{};
+    property::property<foreign::exp7> exp7_{};
     // string_view is optional here, but useful if you'd like to be explicit and
-    // variable compile-time checks that it matches 'type'
-    property::variable<title, std::string_view> title_{"hello"};
+    // property compile-time checks that it matches 'type'
+    property::property<title, std::string_view> title_{"hello"};
 
 public:
     using base_type::base_type;

@@ -36,7 +36,7 @@ constexpr const changed<prop>& cast(const changed<>& c);
 ///     since traits gives us that, but is kind of a familiar convention and easy enough
 ///     to accommodate.
 template <const char* prop, class Verify = void>
-class variable;
+class property;
 
 /// Hosts the 'property_changed' event, which is agnostic to which particular
 /// property is changing

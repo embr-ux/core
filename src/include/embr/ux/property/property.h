@@ -10,7 +10,7 @@ namespace embr { namespace ux { namespace property {
 
 /// See fwd.h for class documentation
 template <const char* prop, class Verify>
-class variable
+class property
 {
 public:
     static constexpr const char* name = prop;
@@ -32,10 +32,10 @@ private:
     value_type value_{};
 
 public:
-    variable() = default;
+    property() = default;
 
     template <class T>
-    explicit constexpr variable(T&& value) :
+    explicit constexpr property(T&& value) :
         value_{std::forward<T>(value)}
     {}
 
