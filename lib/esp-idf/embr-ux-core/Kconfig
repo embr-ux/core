@@ -1,0 +1,31 @@
+menu "embr-ux scheduler"
+
+    config EMBR_UX_SCHEDULER_PREWAKE_US
+        int "Scheduler prewake (microseconds)"
+        range 0 1000
+        default 0
+        help
+            How early, in microseconds, the idf scheduler context wakes its
+            loop task ahead of the time it elected, trading spin-wait for
+            accuracy.
+
+            Waking the loop takes a little while (timer interrupt, task
+            notification, context switch), roughly 15-20 us on an ESP32 at
+            160 MHz, so with 0 every pass starts that much after the time it
+            was elected for.  With a prewake, the timer alarm is set that
+            much earlier, and once the loop task wakes it busy-waits for the
+            rest of the way to the elected time, so the pass starts on the
+            mark.
+
+            Prewake costs CPU: the task spins for about the prewake minus the
+            wake delay, every time a timed wake is waited for.  Prewake
+            slightly above the wake delay gives most of the accuracy for
+            little spinning.  Much larger values spin longer for no gain, and
+            at a high wake rate can starve lower priority tasks.  A wake
+            from another task which isn't within the prewake window of the
+            elected time never spins.
+
+            0 disables it: the alarm is armed for the elected time itself and
+            nothing spins.
+
+endmenu

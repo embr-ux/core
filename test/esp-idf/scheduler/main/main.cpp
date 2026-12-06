@@ -15,7 +15,7 @@ namespace test {
 
 void run()
 {
-    printf("== scheduler end to end ==\n");
+    printf("== scheduler end to end, prewake %u us ==\n", (unsigned)idf::context::prewake_us);
 
     // Bootstrap.  The first pass runs without a wake, which only
     // opportunistic answers to, and leaves everything asleep
@@ -122,14 +122,18 @@ void run()
         check_late("past due", one.r);
     }
 
-    // Wakes with nothing due: only opportunistic answers, promptly, once
-    // each.  Then with nothing armed, nothing wakes at all
+    // Wakes with something armed but far off: only opportunistic answers,
+    // promptly, once each.  A wake this far from the armed time must not
+    // spin towards it, which the latency shows.  Then the armed one-shot
+    // still fires, and with nothing armed after, nothing wakes at all
     printf("notify wakes, then idle:\n");
     {
         const int before = o.n;
-        const int timed = p1.r.n + p10.r.n + s.r.n + one.r.n;
 
+        one.r.reset();
         o.r.reset();
+        one.want = clock::now() + us(250000);
+        one.schedule(one.want);
 
         for(int i = 0; i < 5; ++i)
         {
@@ -138,13 +142,20 @@ void run()
         }
 
         CHECK(o.n - before == 5, "opportunistic ran %d of 5 wakes", o.n - before);
-        CHECK(p1.r.n + p10.r.n + s.r.n + one.r.n == timed, "timed poller ran on a bare notify");
+        CHECK(one.r.n == 0, "timed poller ran on a bare notify");
         CHECK(o.gap_bad == 0, "opportunistic last_run mismatches %d", o.gap_bad);
         check_late("notify wake", o.r);
 
+        delay_ms(250);
+
+        CHECK(one.r.n == 1, "armed one-shot ran %d times", one.r.n);
+        check_late("armed behind notifies", one.r);
+
+        const int after = o.n;
+
         delay_ms(200);
 
-        CHECK(o.n - before == 5, "woke %d times with nothing armed", o.n - before - 5);
+        CHECK(o.n == after, "woke %d times with nothing armed", o.n - after);
         CHECK(last_elected == 0, "idle, elected %" PRId64, last_elected);
     }
 

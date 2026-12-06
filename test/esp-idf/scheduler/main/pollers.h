@@ -38,8 +38,9 @@ extern int fail;
 // Timing bounds, microseconds.  Lateness is when a poller actually ran minus
 // when it was scheduled for.  An alarm may be a little early, since the
 // gptimer and esp_timer are different counters lined up at each arm, and late
-// by interrupt plus task wake latency
-constexpr std::int64_t early_us = 50;
+// by interrupt plus task wake latency.  With a prewake the loop spins up to the
+// elected time, so a poller never runs before it
+constexpr std::int64_t early_us = idf::context::prewake_us > 0 ? 0 : 50;
 constexpr std::int64_t late_us = 300;
 
 // How much lateness may vary across one poller's runs
