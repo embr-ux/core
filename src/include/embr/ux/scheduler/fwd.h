@@ -26,4 +26,11 @@ class one_shot;
 template <class Derived>
 class opportunistic;
 
+/// How precisely a wake is timed
+enum class granularity
+{
+    fine,   ///< Hardware timer alarm armed for the exact next timestamp
+    coarse  ///< Unused for now.  Reserved, see divergence note in context::elect
+};
+
 }
