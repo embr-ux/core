@@ -1,0 +1,3 @@
+dependencies:
+  embr-ux-core:
+    path: ../../../../lib/esp-idf/embr-ux-core
