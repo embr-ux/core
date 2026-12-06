@@ -4,16 +4,17 @@
 #include "fwd.h"
 #include "poller.h"
 
-#include <utility>
+#include <type_traits>
 
 namespace embr::ux::scheduler {
 
 namespace detail {
 
 /// Smaller of the two, with zero (asleep) never winning
-constexpr time_type min_nonzero(time_type a, time_type b)
+template <class TimePoint>
+constexpr TimePoint min_nonzero(TimePoint a, TimePoint b)
 {
-    return a == time_type() ? b : (b == time_type() ? a : (b < a ? b : a));
+    return a == TimePoint() ? b : (b == TimePoint() ? a : (b < a ? b : a));
 }
 
 }
@@ -24,33 +25,31 @@ constexpr time_type min_nonzero(time_type a, time_type b)
 ///     ctx.begin();
 ///     ctx.poll(a);
 ///     ctx.poll(b);
-///     ctx.end();
+///     wake_at(ctx.end());
 ///
-/// @tparam Timer supplies timing, see concepts.h
-template <ESTD_CPP_CONCEPT(concepts::Timer) Timer>
+/// Sleeping, waking and arming are the caller's business: context only
+/// reads the Clock and elects.
+/// @tparam Clock std style, see concepts.h.  Pollers must be on the same one
+template <ESTD_CPP_CONCEPT(concepts::Clock) Clock>
 class context
 {
-    Timer timer_;
-    time_type now_{};
-    time_type next_{};
+public:
+    using clock = Clock;
+    using time_point = typename Clock::time_point;
+    using duration = typename Clock::duration;
+
+private:
+    time_point now_{};
+    time_point next_{};
 
 public:
-    /// @param args handed to the Timer constructor
-    template <class... Args>
-    constexpr explicit context(Args&&... args) :
-        timer_(std::forward<Args>(args)...)
-    {}
-
-    Timer& timer() { return timer_; }
-    constexpr const Timer& timer() const { return timer_; }
-
     /// Opens a pass: stamps the time every poller in it will see, and
     /// forgets the previous election
     /// @return the stamped time
-    time_type begin()
+    time_point begin()
     {
-        now_ = timer_.now();
-        next_ = time_type();
+        now_ = Clock::now();
+        next_ = time_point();
 
         return now_;
     }
@@ -62,22 +61,23 @@ public:
     template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
     void poll(P& p)
     {
+        static_assert(std::is_same<typename P::time_point, time_point>::value,
+            "poller and context must share a Clock");
+
         scheduler::wake(p, now_);
 
         next_ = detail::min_nonzero(next_, p.next());
     }
 
-    /// Earliest nonzero next timestamp among the pollers fed since begin(), or
-    /// zero if all are asleep
-    constexpr time_type next() const { return next_; }
-
-    /// Closes a pass: arms the timer for the elected timestamp
+    /// Closes a pass
+    /// @return the earliest nonzero next timestamp among the pollers fed
+    /// since begin(), or zero if all are asleep
     // TODO: Fine vs coarse granularity diverges here.  Fine elects the exact
     // next timestamp and the timer is armed for precisely that.  Coarse would
     // be tick based, with no hardware timer capture.  A fine event arriving
     // after a coarse wake must still be respected, so election has to stay
     // correct against fine timestamps either way
-    void end() { timer_.arm(next_); }
+    constexpr time_point end() const { return next_; }
 };
 
 }

@@ -1,5 +1,7 @@
 #include <embr/ux/scheduler.h>
 
+#include <estd/chrono.h>
+
 #include <catch2/catch_all.hpp>
 
 #include <functional>
@@ -9,43 +11,47 @@ using namespace embr::ux::scheduler;
 
 namespace {
 
-// Microseconds since the clock's epoch
-constexpr time_type us(std::int64_t count)
+// Std style clock whose static now() reads a settable static, so each pass is
+// fully deterministic
+struct sim_clock
 {
-    return time_type(duration_type(count));
-}
+    using duration = estd::chrono::duration<std::int64_t, estd::micro>;
+    using rep = duration::rep;
+    using period = duration::period;
+    using time_point = estd::chrono::time_point<sim_clock, duration>;
 
-// Single threaded, simulated clock.  wait() jumps the clock to whatever was
-// last armed, so each pass is fully deterministic.  When nothing is armed the
-// clock stays put, which stands in for a spurious or notify wake
-struct sim_timer
-{
-    time_type clock = us(1);
-    time_type armed{};
-    std::vector<time_type> arms;
+    static constexpr bool is_steady = true;
 
-    time_type now() const { return clock; }
+    static inline time_point current = time_point(duration(1));
 
-    void arm(time_type next)
-    {
-        armed = next;
-        arms.push_back(next);
-    }
-
-    void wait()
-    {
-        if(armed != time_type()) clock = armed;
-    }
+    static time_point now() { return current; }
 };
 
-// Stops itself after 3 polls
-struct test_periodic : periodic
+using time_point = sim_clock::time_point;
+using duration = sim_clock::duration;
+
+// Microseconds since the clock's epoch
+constexpr time_point us(std::int64_t count)
 {
-    std::vector<time_type> runs;
+    return time_point(duration(count));
+}
 
-    test_periodic() : periodic(duration_type(1000)) {}
+// Stands in for the sleep between passes: the clock jumps to whatever the
+// last pass elected.  When nothing was elected the clock stays put, which
+// stands in for a spurious or notify wake
+void sleep_until(time_point elected)
+{
+    if(elected != time_point()) sim_clock::current = elected;
+}
 
-    void poll(time_type now)
+// Stops itself after 3 polls
+struct test_periodic : periodic<sim_clock>
+{
+    std::vector<time_point> runs;
+
+    test_periodic() : periodic(duration(1000)) {}
+
+    void poll(time_point now)
     {
         runs.push_back(now);
         if(runs.size() == 3) stop();
@@ -53,45 +59,45 @@ struct test_periodic : periodic
 };
 
 // Reschedules itself once, 700 us after its first poll
-struct test_one_shot : one_shot
+struct test_one_shot : one_shot<sim_clock>
 {
-    std::vector<time_type> runs;
-    std::vector<time_type> next_in_poll;
+    std::vector<time_point> runs;
+    std::vector<time_point> next_in_poll;
 
-    void poll(time_type now)
+    void poll(time_point now)
     {
         next_in_poll.push_back(next());
         runs.push_back(now);
-        if(runs.size() == 1) schedule(now + duration_type(700));
+        if(runs.size() == 1) schedule(now + duration(700));
     }
 };
 
 // Records the gap since its previous run, or zero on its first run
-struct test_opportunistic : opportunistic
+struct test_opportunistic : opportunistic<sim_clock>
 {
-    std::vector<duration_type> gaps;
+    std::vector<duration> gaps;
 
-    void poll(time_type now)
+    void poll(time_point now)
     {
-        gaps.push_back(last_run() == time_type() ? duration_type(0) : now - last_run());
+        gaps.push_back(last_run() == time_point() ? duration(0) : now - last_run());
     }
 };
 
-std::vector<std::int64_t> counts(const std::vector<time_type>& times)
+std::vector<std::int64_t> counts(const std::vector<time_point>& times)
 {
     std::vector<std::int64_t> result;
 
-    for(const time_type& t : times)
+    for(const time_point& t : times)
         result.push_back(t.time_since_epoch().count());
 
     return result;
 }
 
-std::vector<std::int64_t> counts(const std::vector<duration_type>& durations)
+std::vector<std::int64_t> counts(const std::vector<duration>& durations)
 {
     std::vector<std::int64_t> result;
 
-    for(const duration_type& d : durations)
+    for(const duration& d : durations)
         result.push_back(d.count());
 
     return result;
@@ -107,8 +113,12 @@ TEST_CASE("scheduler")
     test_one_shot s;
     test_opportunistic o;
 
-    context<sim_timer> ctx;
-    sim_timer& timer = ctx.timer();
+    context<sim_clock> ctx;
+
+    sim_clock::current = us(1);
+
+    // What each pass elected, which a real loop would arm a timer for
+    std::vector<time_point> elected;
 
     // The caller's loop body: caller owns the pollers and feeds them one at a time
     const std::function<void()> pass = [&]()
@@ -117,30 +127,35 @@ TEST_CASE("scheduler")
         ctx.poll(p);
         ctx.poll(s);
         ctx.poll(o);
-        ctx.end();
+        elected.push_back(ctx.end());
     };
 
-    SECTION("time_type")
+    SECTION("clock")
+    {
+        REQUIRE(estd::chrono::time_point<sim_clock, duration>(duration(5)) == us(5));
+        REQUIRE(sim_clock::now() == us(1));
+    }
+    SECTION("time_point")
     {
         // Zero, the epoch, is what asleep reads as
-        REQUIRE(time_type() == us(0));
+        REQUIRE(time_point() == us(0));
         REQUIRE(us(1000) < us(2000));
-        REQUIRE(us(1000) + duration_type(500) == us(1500));
+        REQUIRE(us(1000) + duration(500) == us(1500));
         REQUIRE((us(2500) - us(1000)).count() == 1500);
     }
     SECTION("begin")
     {
         REQUIRE(ctx.begin() == us(1));
-        REQUIRE(ctx.next() == time_type());
+        REQUIRE(ctx.end() == time_point());
 
         // Forgets the previous election
         s.schedule(us(2500));
         ctx.poll(s);
-        REQUIRE(ctx.next() == us(2500));
+        REQUIRE(ctx.end() == us(2500));
 
-        timer.clock = us(5);
+        sim_clock::current = us(5);
         REQUIRE(ctx.begin() == us(5));
-        REQUIRE(ctx.next() == time_type());
+        REQUIRE(ctx.end() == time_point());
     }
     SECTION("election")
     {
@@ -150,104 +165,103 @@ TEST_CASE("scheduler")
         ctx.poll(p);
         ctx.poll(s);
         ctx.poll(o);
-        REQUIRE(ctx.next() == time_type());
+        REQUIRE(ctx.end() == time_point());
 
         // Smallest wins whatever order they are fed in, opportunistic's zero
         // never does
         s.schedule(us(2500));
-        p.start(timer.now());
+        p.start(sim_clock::now());
         REQUIRE(p.next() == us(1001));
 
         ctx.begin();
         ctx.poll(s);
         ctx.poll(o);
         ctx.poll(p);
-        REQUIRE(ctx.next() == us(1001));
+        REQUIRE(ctx.end() == us(1001));
 
         p.stop();
         ctx.begin();
         ctx.poll(p);
         ctx.poll(s);
-        REQUIRE(ctx.next() == us(2500));
+        REQUIRE(ctx.end() == us(2500));
 
         s.cancel();
         ctx.begin();
         ctx.poll(s);
-        REQUIRE(ctx.next() == time_type());
+        REQUIRE(ctx.end() == time_point());
     }
-    SECTION("end arms the election")
+    SECTION("end is the election")
     {
         s.schedule(us(2500));
-        p.start(timer.now());
+        p.start(sim_clock::now());
 
         pass();
-        REQUIRE(timer.armed == us(1001));
+        REQUIRE(elected.back() == us(1001));
 
         // Not fed this pass, so not part of the election
         ctx.begin();
         ctx.poll(s);
-        ctx.end();
-        REQUIRE(timer.armed == us(2500));
+        REQUIRE(ctx.end() == us(2500));
     }
     SECTION("loop")
     {
-        p.start(timer.now());
+        p.start(sim_clock::now());
         s.schedule(us(2500));
 
-        // First pass runs without a wait, which arms for what is scheduled
+        // First pass runs without a sleep, which elects what is scheduled
         pass();
 
         for(int i = 0; i < 5; ++i)
         {
-            timer.wait();
+            sleep_until(elected.back());
             pass();
         }
 
         SECTION("periodic advance and stop")
         {
             REQUIRE(counts(p.runs) == ints{ 1001, 2001, 3001 });
-            REQUIRE(p.next() == time_type());
+            REQUIRE(p.next() == time_point());
         }
         SECTION("one-shot self reschedule")
         {
             REQUIRE(counts(s.runs) == ints{ 2500, 3200 });
             // next is cleared before poll runs
-            REQUIRE(s.next_in_poll == std::vector<time_type>{ time_type(), time_type() });
-            REQUIRE(s.next() == time_type());
+            REQUIRE(s.next_in_poll == std::vector<time_point>{ time_point(), time_point() });
+            REQUIRE(s.next() == time_point());
         }
         SECTION("opportunistic gap")
         {
             REQUIRE(counts(o.gaps) == ints{ 0, 1000, 1000, 499, 501, 199 });
             REQUIRE(o.last_run() == us(3200));
         }
-        SECTION("arm sequence")
+        SECTION("election sequence")
         {
-            REQUIRE(counts(timer.arms) == ints{ 1001, 2001, 2500, 3001, 3200, 0 });
+            REQUIRE(counts(elected) == ints{ 1001, 2001, 2500, 3001, 3200, 0 });
         }
         SECTION("spurious wake")
         {
-            // Nothing armed, so only opportunistic runs, measuring the gap
-            timer.clock += duration_type(123);
-            timer.wait();
+            // Nothing elected, so only opportunistic runs, measuring the gap
+            sim_clock::current += duration(123);
+            sleep_until(elected.back());
             pass();
 
             REQUIRE(p.runs.size() == 3);
             REQUIRE(s.runs.size() == 2);
             REQUIRE(o.gaps.back().count() == 123);
-            REQUIRE(timer.armed == time_type());
+            REQUIRE(elected.back() == time_point());
         }
         SECTION("cancel")
         {
-            s.schedule(timer.now() + duration_type(500));
+            s.schedule(sim_clock::now() + duration(500));
             s.cancel();
 
-            timer.clock += duration_type(1000);
-            timer.wait();
+            sim_clock::current += duration(1000);
+            sleep_until(elected.back());
             pass();
 
             REQUIRE(s.runs.size() == 2);
             REQUIRE(o.gaps.back().count() == 1000);
-            REQUIRE(timer.armed == time_type());
+            REQUIRE(elected.back() == time_point());
         }
     }
 }

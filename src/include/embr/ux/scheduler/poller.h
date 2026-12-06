@@ -13,7 +13,7 @@ struct poller_base {};
 
 /// Gives 'p' its chance to run: polls if due, then lets it know it ran
 template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
-void wake(P& p, time_type now)
+void wake(P& p, typename P::time_point now)
 {
     static_assert(std::is_base_of<poller_base, P>::value,
         "pollers must inherit from poller_base");

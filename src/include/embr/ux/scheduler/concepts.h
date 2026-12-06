@@ -7,17 +7,20 @@
 // Duck typed contracts, real concepts under c++20 via ESTD_CPP_CONCEPT.  Under
 // c++17 these are not compiled, but they still spell out what is expected:
 //
-//  Poller:       'p.poll(now)' with 'time_type now'
+//  Clock:        std style, what context tells time by
+//                'rep', 'period', 'duration' and 'time_point' types
+//                'static time_point now()'
+//                A default constructed time_point (zero, the epoch) means
+//                don't wake/asleep, so time zero is off-limits as an actual
+//                time
+//  Poller:       'p.poll(now)' with 'time_point now'
+//                Also a 'time_point' type, which must be the Clock's
 //  Schedulable:  a Poller which also has
-//                'time_type next() const'  zero when asleep
-//                'bool due(time_type now)' true when poll should run now
-//                'void ran(time_type now)' after poll has run
+//                'time_point next() const'  zero when asleep
+//                'bool due(time_point now)' true when poll should run now
+//                'void ran(time_point now)' after poll has run
 //
 // The poller helpers (periodic, one_shot, opportunistic) supply all but 'poll'
-//
-//  Timer:        what context runs on
-//                'time_type now() const'
-//                'void arm(time_type next)'  zero disarms
 
 #if __cpp_concepts
 #include <concepts>
@@ -25,24 +28,28 @@
 namespace embr::ux::scheduler { inline namespace concepts {
 
 template <class T>
-concept Poller = requires(T& p, time_type now)
+concept Clock = requires
+{
+    typename T::rep;
+    typename T::period;
+    typename T::duration;
+    typename T::time_point;
+    { T::now() } -> std::convertible_to<typename T::time_point>;
+};
+
+template <class T>
+concept Poller = requires(T& p, typename T::time_point now)
 {
     p.poll(now);
 };
 
 template <class T>
-concept Schedulable = Poller<T> && requires(T& p, const T& cp, time_type now)
+concept Schedulable = Poller<T> &&
+    requires(T& p, const T& cp, typename T::time_point now)
 {
-    { cp.next() } -> std::convertible_to<time_type>;
+    { cp.next() } -> std::convertible_to<typename T::time_point>;
     { p.due(now) } -> std::convertible_to<bool>;
     p.ran(now);
-};
-
-template <class T>
-concept Timer = requires(T& t, const T& ct, time_type next)
-{
-    { ct.now() } -> std::convertible_to<time_type>;
-    t.arm(next);
 };
 
 }}
