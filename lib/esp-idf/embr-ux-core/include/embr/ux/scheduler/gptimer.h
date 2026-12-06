@@ -75,7 +75,6 @@ public:
         }
 
         // An alarm count already passed never fires, so wake right away instead
-        // DEBT: Tiny window between this check and the alarm being armed
         if(next <= now())
         {
             this->notify();
@@ -86,6 +85,11 @@ public:
 
         config.alarm_count = static_cast<std::uint64_t>(next.time_since_epoch().count());
         ESP_ERROR_CHECK(timer_.set_alarm_action(&config));
+
+        // The count may have passed 'next' while the alarm was being armed.
+        // Notifying again is harmless if the alarm did fire, the loop just
+        // gets one wake
+        if(next <= now()) this->notify();
     }
 };
 
