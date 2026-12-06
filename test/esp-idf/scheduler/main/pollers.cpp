@@ -76,6 +76,7 @@ opp o;
 idf::context ctx;
 
 volatile std::int64_t last_elected = -1;
+volatile int reported = 0;
 
 void loop(idf::context& cx)
 {
@@ -93,7 +94,15 @@ void loop(idf::context& cx)
 
         last_elected = T(elected);
         cx.arm(elected);
-        cx.wait();
+
+        // Spinning out a prewake is up to us
+        const time_point t = cx.wait();
+
+        if(t != time_point())
+        {
+            reported = reported + 1;
+            while(clock::now() < t) {}
+        }
     }
 }
 

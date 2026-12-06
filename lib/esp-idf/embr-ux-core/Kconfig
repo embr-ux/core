@@ -5,27 +5,30 @@ menu "embr-ux scheduler"
         range 0 1000
         default 0
         help
-            How early, in microseconds, the idf scheduler context wakes its
-            loop task ahead of the time it elected, trading spin-wait for
-            accuracy.
+            How early, in microseconds, the idf scheduler context sets its
+            timer alarm ahead of the time it elected.  Prewake only moves the
+            alarm earlier: the scheduler never busy-waits.  The consumer
+            decides whether to spin out the rest.
 
             Waking the loop takes a little while (timer interrupt, task
             notification, context switch), roughly 15-20 us on an ESP32 at
             160 MHz, so with 0 every pass starts that much after the time it
-            was elected for.  With a prewake, the timer alarm is set that
-            much earlier, and once the loop task wakes it busy-waits for the
-            rest of the way to the elected time, so the pass starts on the
-            mark.
+            was elected for.  With a prewake, the alarm fires that much
+            earlier, and wait() hands back the elected time when the wake
+            lands within the prewake ahead of it.  A loop may then busy-wait
+            until that time so the pass starts on the mark, or yield or do
+            other work instead.  Otherwise wait() hands back zero, e.g. on a
+            wake from another task further out than the prewake.
 
-            Prewake costs CPU: the task spins for about the prewake minus the
-            wake delay, every time a timed wake is waited for.  Prewake
-            slightly above the wake delay gives most of the accuracy for
-            little spinning.  Much larger values spin longer for no gain, and
-            at a high wake rate can starve lower priority tasks.  A wake
-            from another task which isn't within the prewake window of the
-            elected time never spins.
+            Spinning costs CPU: about the prewake minus the wake delay, every
+            time a timed wake is waited for.  Prewake slightly above the wake
+            delay gives most of the accuracy for little spinning.  Much larger
+            values spin longer for no gain, and at a high wake rate can starve
+            lower priority tasks.  A loop which doesn't spin simply runs its
+            pass up to the prewake early, which pollers not yet due treat as
+            nothing due.
 
             0 disables it: the alarm is armed for the elected time itself and
-            nothing spins.
+            wait() always hands back zero.
 
 endmenu

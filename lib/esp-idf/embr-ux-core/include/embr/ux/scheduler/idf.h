@@ -14,13 +14,19 @@ namespace embr::ux::scheduler::idf {
 /// context on esp_timer time, which arms an esp-idf gptimer to wake the loop.
 /// Fine granularity: the alarm fires an ISR which notifies the task running
 /// the loop.  With CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US the alarm fires that
-/// much early and wait() spins up to the elected time, see prewake_us.
-/// The loop looks like:
+/// much early, and wait() hands back the armed time so the caller may
+/// busy-wait the rest of the way, or not, see prewake_us.  The loop looks
+/// like:
 ///
 ///     ctx.start();
 ///     ctx.poll(a);
 ///     ctx.arm(ctx.elected());
 ///     ctx.wait();
+///
+/// or, spinning out a prewake:
+///
+///     const time_point t = ctx.wait();
+///     while(t != time_point() && clock::now() < t) {}
 ///
 /// and runs in a task bootstrapped with
 ///
@@ -33,8 +39,8 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     freertos::notifier notifier_{};
     esp_idf::gptimer gptimer_{};
 
-    /// What arm() was last asked for, which wait() spins up to.  Only the
-    /// loop task touches it
+    /// What arm() was last asked for, which wait() reports.  Only the loop
+    /// task touches it
     time_point armed_{};
 
     static bool on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t*, void* user_ctx)
@@ -45,9 +51,10 @@ class context : public scheduler::context<estd::chrono::esp_clock>
 public:
     static constexpr std::uint32_t resolution_hz = 1000000;
 
-    /// How early the alarm fires ahead of the armed time, which wait() then
-    /// spins away.  Fixed at build time by Kconfig, see its help for the
-    /// accuracy versus spin-wait tradeoff
+    /// How early the alarm fires ahead of the armed time.  Never spun away
+    /// here: wait() reports the armed time and the caller decides.  Fixed at
+    /// build time by Kconfig, see its help for the accuracy versus spin-wait
+    /// tradeoff
     static constexpr std::uint32_t prewake_us = CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US;
 
     static_assert(clock_type::period::num == 1 &&
@@ -59,23 +66,22 @@ public:
     /// by freertos::notifier::start, which does this for you
     void attach() { notifier_.attach(); }
 
-    /// Sleeps until the alarm or notify().  If woken within prewake_us of the
-    /// armed time, busy-waits until that time so the caller runs on the mark.
-    /// Lives here rather than in arm() because only after the wake is there
-    /// anything to spin for, and a wake from notify() far from the armed
-    /// time must return at once
-    void wait()
+    /// Sleeps until the alarm or notify().  Never busy-waits
+    /// @return the armed time if woken within prewake_us ahead of it, which a
+    /// caller wanting to run on the mark spins out itself.  Otherwise zero:
+    /// no prewake, disarmed, already past, or woken further out than the
+    /// prewake, e.g. by notify() from another task
+    time_point wait()
     {
         notifier_.wait();
 
-        if(prewake_us == 0 || armed_ == time_point()) return;
+        if(prewake_us == 0 || armed_ == time_point()) return time_point();
 
         const time_point now = clock_type::now();
 
-        if(now < armed_ && armed_ - now <= duration(prewake_us))
-        {
-            while(clock_type::now() < armed_) {}
-        }
+        if(now < armed_ && armed_ - now <= duration(prewake_us)) return armed_;
+
+        return time_point();
     }
 
     /// Wakes the loop from task context, e.g. after another task reschedules
@@ -112,7 +118,7 @@ public:
 
     /// Wakes the loop at 'next' less prewake_us, or disarms when zero.  Past
     /// due, or within prewake_us of due, wakes it right away.  wait() then
-    /// spins the remainder
+    /// reports 'next' for any remainder
     /// @param next esp_timer time, typically from elected()
     void arm(time_point next)
     {

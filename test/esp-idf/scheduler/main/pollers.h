@@ -39,7 +39,7 @@ extern int fail;
 // when it was scheduled for.  An alarm may be a little early, since the
 // gptimer and esp_timer are different counters lined up at each arm, and late
 // by interrupt plus task wake latency.  With a prewake the loop spins up to the
-// elected time, so a poller never runs before it
+// time wait() reports, so a poller never runs before it
 constexpr std::int64_t early_us = idf::context::prewake_us > 0 ? 0 : 50;
 constexpr std::int64_t late_us = 300;
 
@@ -110,6 +110,9 @@ extern idf::context ctx;
 
 /// What the loop's latest pass elected
 extern volatile std::int64_t last_elected;
+
+/// How many wakes wait() reported an armed time to spin out
+extern volatile int reported;
 
 /// The caller's side of the contract: owns the pollers, owns the loop
 void loop(idf::context& cx);

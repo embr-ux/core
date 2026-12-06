@@ -54,6 +54,10 @@ void run()
         // Lateness doesn't pile up: the bounds hold for the last run too
         check_late("1 ms periodic", p1.r);
         check_late("10 ms periodic", p10.r);
+
+        // wait() reports an armed time to spin out only with a prewake
+        if(idf::context::prewake_us > 0) CHECK(reported > 0, "wait never reported a prewake");
+        else CHECK(reported == 0, "wait reported %d times with no prewake", reported);
     }
 
     // One-shot which reschedules itself from poll
@@ -129,6 +133,7 @@ void run()
     printf("notify wakes, then idle:\n");
     {
         const int before = o.n;
+        const int spun = reported;
 
         one.r.reset();
         o.r.reset();
@@ -145,6 +150,7 @@ void run()
         CHECK(one.r.n == 0, "timed poller ran on a bare notify");
         CHECK(o.gap_bad == 0, "opportunistic last_run mismatches %d", o.gap_bad);
         check_late("notify wake", o.r);
+        CHECK(reported == spun, "far off notify reported a target %d times", reported - spun);
 
         delay_ms(250);
 
