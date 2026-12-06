@@ -4,4 +4,5 @@ set(SOURCE_FILES
     freertos-test.cpp
     service-test.cpp
     dsp-test.cpp
+    scheduler-test.cpp
 )
