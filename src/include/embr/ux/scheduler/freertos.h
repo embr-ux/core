@@ -1,12 +1,15 @@
 #pragma once
 
+#include <cassert>
+
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 namespace embr::ux::scheduler::freertos {
 
 /// Sleeps and wakes one task through FreeRTOS task notifications.  The loop
-/// task sleeps in wait(), anyone else, a timer ISR included, wakes it
+/// task sleeps in wait(), anyone else, a timer ISR included, wakes it.
+/// Nothing may notify before the loop task has attached
 class notifier
 {
     TaskHandle_t task_ = nullptr;
@@ -34,7 +37,9 @@ public:
     /// a poller
     void notify()
     {
-        if(task_ != nullptr) xTaskNotifyGive(task_);
+        assert(task_ != nullptr);
+
+        xTaskNotifyGive(task_);
     }
 
     /// Wakes the loop from an ISR
@@ -42,7 +47,7 @@ public:
     /// ISR callback hands back to request a yield
     bool notify_from_isr()
     {
-        if(task_ == nullptr) return false;
+        assert(task_ != nullptr);
 
         BaseType_t woken = pdFALSE;
 
