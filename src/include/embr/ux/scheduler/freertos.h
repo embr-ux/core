@@ -13,15 +13,14 @@ namespace embr::ux::scheduler::freertos {
 class notifier
 {
     TaskHandle_t task_ = nullptr;
-    TaskFunction_t run_ = nullptr;
-    void* arg_ = nullptr;
 
+    template <class T, void (*Run)(T&)>
     static void bootstrap(void* arg)
     {
-        notifier* n = static_cast<notifier*>(arg);
+        T& t = *static_cast<T*>(arg);
 
-        n->attach();
-        n->run_(n->arg_);
+        t.attach();
+        Run(t);
     }
 
 public:
@@ -56,18 +55,17 @@ public:
         return woken == pdTRUE;
     }
 
-    /// Creates the one tiny bootstrap task, whose only job is to bind itself
-    /// via attach() and call 'run(arg)', the caller's loop.  Any other task
-    /// creation and lifecycle is up to the caller
+    /// Creates the one tiny bootstrap task, whose only job is to call
+    /// t.attach() then Run(t), the caller's loop.  T is anything with an
+    /// attach(): a notifier, or a context that forwards it.  't' must outlive
+    /// the task.  Any other task creation and lifecycle is up to the caller
     /// @param stack_depth in bytes
     /// @return pdPASS on success
-    BaseType_t start(TaskFunction_t run, void* arg, const char* name,
-        uint32_t stack_depth, UBaseType_t priority, TaskHandle_t* handle = nullptr)
+    template <class T, void (*Run)(T&)>
+    static BaseType_t start(T& t, const char* name, uint32_t stack_depth,
+        UBaseType_t priority, TaskHandle_t* handle = nullptr)
     {
-        run_ = run;
-        arg_ = arg;
-
-        return xTaskCreate(bootstrap, name, stack_depth, this, priority, handle);
+        return xTaskCreate(bootstrap<T, Run>, name, stack_depth, &t, priority, handle);
     }
 };
 

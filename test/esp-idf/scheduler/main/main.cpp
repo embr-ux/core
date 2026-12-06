@@ -20,8 +20,12 @@ void run()
     // Bootstrap.  The first pass runs without a wake, which only
     // opportunistic answers to, and leaves everything asleep
     CHECK(ctx.init() == ESP_OK, "init");
-    CHECK(ctx.notifier().start(loop, nullptr, "scheduler", 4096, configMAX_PRIORITIES - 5) == pdPASS,
-        "bootstrap");
+
+    // Outside CHECK, whose macro arguments would split at the template comma
+    const BaseType_t started = freertos::notifier::start<idf::context, loop>(ctx,
+        "scheduler", 4096, configMAX_PRIORITIES - 5);
+
+    CHECK(started == pdPASS, "bootstrap");
     delay_ms(50);
 
     CHECK(o.n == 1, "first pass, opportunistic ran %d", o.n);

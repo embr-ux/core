@@ -77,23 +77,23 @@ idf::context ctx;
 
 volatile std::int64_t last_elected = -1;
 
-void loop(void*)
+void loop(idf::context& cx)
 {
     for(;;)
     {
-        ctx.start();
-        ctx.poll(p1);
-        ctx.poll(p10);
-        ctx.poll(s);
-        ctx.poll(c);
-        ctx.poll(one);
-        ctx.poll(o);
+        cx.start();
+        cx.poll(p1);
+        cx.poll(p10);
+        cx.poll(s);
+        cx.poll(c);
+        cx.poll(one);
+        cx.poll(o);
 
-        const time_point elected = ctx.elected();
+        const time_point elected = cx.elected();
 
         last_elected = T(elected);
-        ctx.arm(elected);
-        ctx.wait();
+        cx.arm(elected);
+        cx.wait();
     }
 }
 
