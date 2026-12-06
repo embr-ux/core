@@ -1,13 +1,32 @@
 #pragma once
 
+#include <estd/chrono.h>
+
 #include <cstdint>
 
 namespace embr::ux::scheduler {
 
-/// Timestamp handed to and from pollers, in hardware timer ticks.
-/// Zero means don't wake/asleep, so time zero is off-limits as an actual time
+/// Microsecond clock tag behind time_type.  It is only a tag, the platform
+/// context supplies the actual reading in now()
+// NOTE: Signed because estd's duration arithmetic does not handle unsigned
+// 64 bit reps
+struct timer_clock
+{
+    using duration = estd::chrono::duration<std::int64_t, estd::micro>;
+    using rep = duration::rep;
+    using period = duration::period;
+    using time_point = estd::chrono::time_point<timer_clock, duration>;
+
+    static constexpr bool is_steady = true;
+};
+
+/// Timestamp handed to and from pollers.  Zero (the epoch) means don't
+/// wake/asleep, so time zero is off-limits as an actual time
 // DEBT: Wraparound is not handled
-using time_type = std::uint64_t;
+using time_type = timer_clock::time_point;
+
+/// Span between timestamps
+using duration_type = timer_clock::duration;
 
 /// Tag base every poller inherits.  A poller supplies 'void poll(time_type now)',
 /// see concepts.h for the full contract

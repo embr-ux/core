@@ -7,7 +7,7 @@ namespace embr::ux::scheduler {
 /// Inherit and supply 'void poll(time_type now)'
 class one_shot : public poller_base
 {
-    time_type next_ = 0;
+    time_type next_{};
 
 protected:
     constexpr one_shot() = default;
@@ -22,14 +22,14 @@ public:
     void schedule(time_type when) { next_ = when; }
 
     /// Zeroing next is all it takes
-    void cancel() { next_ = 0; }
+    void cancel() { next_ = time_type(); }
 
     /// When due, next is cleared right away so it polls only once
     bool due(time_type now)
     {
-        if(next_ == 0 || next_ > now) return false;
+        if(next_ == time_type() || next_ > now) return false;
 
-        next_ = 0;
+        next_ = time_type();
         return true;
     }
 

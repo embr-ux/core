@@ -7,28 +7,28 @@ namespace embr::ux::scheduler {
 /// Inherit and supply 'void poll(time_type now)'
 class periodic : public poller_base
 {
-    time_type next_ = 0;
-    const time_type period_;
+    time_type next_{};
+    const duration_type period_;
 
 protected:
-    /// @param period ticks between polls.  Must not be zero
-    constexpr explicit periodic(time_type period) : period_(period) {}
+    /// @param period time between polls.  Must not be zero
+    constexpr explicit periodic(duration_type period) : period_(period) {}
 
 public:
     /// Timestamp of next poll, or zero when asleep
     constexpr time_type next() const { return next_; }
 
-    constexpr time_type period() const { return period_; }
+    constexpr duration_type period() const { return period_; }
 
     /// First poll comes one period after 'now'
     void start(time_type now) { next_ = now + period_; }
 
-    void stop() { next_ = 0; }
+    void stop() { next_ = time_type(); }
 
     /// When due, next poll is advanced right away so poll may stop() us
     bool due(time_type now)
     {
-        if(next_ == 0 || next_ > now) return false;
+        if(next_ == time_type() || next_ > now) return false;
 
         next_ += period_;
         return true;

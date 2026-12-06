@@ -7,14 +7,14 @@ namespace embr::ux::scheduler {
 /// Inherit and supply 'void poll(time_type now)'
 class opportunistic : public poller_base
 {
-    time_type last_run_ = 0;
+    time_type last_run_{};
 
 protected:
     constexpr opportunistic() = default;
 
 public:
     /// Never requests a wake of its own
-    constexpr time_type next() const { return 0; }
+    constexpr time_type next() const { return time_type(); }
 
     /// When poll last started, or zero if it never has.  Within poll this is
     /// the previous run, so the gap is 'now - last_run()'

@@ -2,26 +2,28 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <functional>
 #include <vector>
 
 using namespace embr::ux::scheduler;
 
 namespace {
 
-// Single threaded, simulated clock.  wait() jumps the clock to whatever was
-// last armed, so each run_once() is fully deterministic.  When nothing is
-// armed the clock stays put, which stands in for a spurious or notify wake
-template <class... Pollers>
-class sim_context : public context<sim_context<Pollers...>, Pollers...>
+// Microseconds since the clock's epoch
+constexpr time_type us(std::int64_t count)
 {
-    using base_type = context<sim_context<Pollers...>, Pollers...>;
+    return time_type(duration_type(count));
+}
 
+// Single threaded, simulated clock.  wait() jumps the clock to whatever was
+// last armed, so each pass is fully deterministic.  When nothing is armed the
+// clock stays put, which stands in for a spurious or notify wake
+class sim_context : public context<sim_context>
+{
 public:
-    time_type clock = 1;
-    time_type armed = 0;
+    time_type clock = us(1);
+    time_type armed{};
     std::vector<time_type> arms;
-
-    explicit sim_context(Pollers&... pollers) : base_type(pollers...) {}
 
     time_type now() const { return clock; }
 
@@ -33,7 +35,7 @@ public:
 
     void wait()
     {
-        if(armed != 0) clock = armed;
+        if(armed != time_type()) clock = armed;
     }
 };
 
@@ -42,7 +44,7 @@ struct test_periodic : periodic
 {
     std::vector<time_type> runs;
 
-    test_periodic() : periodic(1000) {}
+    test_periodic() : periodic(duration_type(1000)) {}
 
     void poll(time_type now)
     {
@@ -51,7 +53,7 @@ struct test_periodic : periodic
     }
 };
 
-// Reschedules itself once, 700 ticks after its first poll
+// Reschedules itself once, 700 us after its first poll
 struct test_one_shot : one_shot
 {
     std::vector<time_type> runs;
@@ -61,20 +63,42 @@ struct test_one_shot : one_shot
     {
         next_in_poll.push_back(next());
         runs.push_back(now);
-        if(runs.size() == 1) schedule(now + 700);
+        if(runs.size() == 1) schedule(now + duration_type(700));
     }
 };
 
 // Records the gap since its previous run, or zero on its first run
 struct test_opportunistic : opportunistic
 {
-    std::vector<time_type> gaps;
+    std::vector<duration_type> gaps;
 
     void poll(time_type now)
     {
-        gaps.push_back(last_run() == 0 ? 0 : now - last_run());
+        gaps.push_back(last_run() == time_type() ? duration_type(0) : now - last_run());
     }
 };
+
+std::vector<std::int64_t> counts(const std::vector<time_type>& times)
+{
+    std::vector<std::int64_t> result;
+
+    for(const time_type& t : times)
+        result.push_back(t.time_since_epoch().count());
+
+    return result;
+}
+
+std::vector<std::int64_t> counts(const std::vector<duration_type>& durations)
+{
+    std::vector<std::int64_t> result;
+
+    for(const duration_type& d : durations)
+        result.push_back(d.count());
+
+    return result;
+}
+
+using ints = std::vector<std::int64_t>;
 
 }
 
@@ -84,80 +108,146 @@ TEST_CASE("scheduler")
     test_one_shot s;
     test_opportunistic o;
 
-    sim_context<test_periodic, test_one_shot, test_opportunistic> ctx(p, s, o);
+    sim_context ctx;
 
+    // The caller's loop body: caller owns the pollers and feeds them one at a time
+    const std::function<void()> pass = [&]()
+    {
+        ctx.begin();
+        ctx.poll(p);
+        ctx.poll(s);
+        ctx.poll(o);
+        ctx.end();
+    };
+
+    SECTION("time_type")
+    {
+        // Zero, the epoch, is what asleep reads as
+        REQUIRE(time_type() == us(0));
+        REQUIRE(us(1000) < us(2000));
+        REQUIRE(us(1000) + duration_type(500) == us(1500));
+        REQUIRE((us(2500) - us(1000)).count() == 1500);
+    }
+    SECTION("begin")
+    {
+        REQUIRE(ctx.begin() == us(1));
+        REQUIRE(ctx.next() == time_type());
+
+        // Forgets the previous election
+        s.schedule(us(2500));
+        ctx.poll(s);
+        REQUIRE(ctx.next() == us(2500));
+
+        ctx.clock = us(5);
+        REQUIRE(ctx.begin() == us(5));
+        REQUIRE(ctx.next() == time_type());
+    }
     SECTION("election")
     {
+        ctx.begin();
+
         // All asleep
-        REQUIRE(ctx.elect() == 0);
+        ctx.poll(p);
+        ctx.poll(s);
+        ctx.poll(o);
+        REQUIRE(ctx.next() == time_type());
 
-        s.schedule(2500);
-        REQUIRE(ctx.elect() == 2500);
-
-        // Smallest nonzero wins, opportunistic's zero never does
+        // Smallest wins whatever order they are fed in, opportunistic's zero
+        // never does
+        s.schedule(us(2500));
         p.start(ctx.now());
-        REQUIRE(p.next() == 1001);
-        REQUIRE(ctx.elect() == 1001);
+        REQUIRE(p.next() == us(1001));
+
+        ctx.begin();
+        ctx.poll(s);
+        ctx.poll(o);
+        ctx.poll(p);
+        REQUIRE(ctx.next() == us(1001));
 
         p.stop();
-        REQUIRE(ctx.elect() == 2500);
+        ctx.begin();
+        ctx.poll(p);
+        ctx.poll(s);
+        REQUIRE(ctx.next() == us(2500));
 
         s.cancel();
-        REQUIRE(ctx.elect() == 0);
+        ctx.begin();
+        ctx.poll(s);
+        REQUIRE(ctx.next() == time_type());
+    }
+    SECTION("end arms the election")
+    {
+        s.schedule(us(2500));
+        p.start(ctx.now());
+
+        pass();
+        REQUIRE(ctx.armed == us(1001));
+
+        // Not fed this pass, so not part of the election
+        ctx.begin();
+        ctx.poll(s);
+        ctx.end();
+        REQUIRE(ctx.armed == us(2500));
     }
     SECTION("loop")
     {
         p.start(ctx.now());
-        s.schedule(2500);
+        s.schedule(us(2500));
 
-        ctx.arm(ctx.elect());
+        // First pass runs without a wait, which arms for what is scheduled
+        pass();
 
         for(int i = 0; i < 5; ++i)
-            ctx.run_once();
+        {
+            ctx.wait();
+            pass();
+        }
 
         SECTION("periodic advance and stop")
         {
-            REQUIRE(p.runs == std::vector<time_type>{ 1001, 2001, 3001 });
-            REQUIRE(p.next() == 0);
+            REQUIRE(counts(p.runs) == ints{ 1001, 2001, 3001 });
+            REQUIRE(p.next() == time_type());
         }
         SECTION("one-shot self reschedule")
         {
-            REQUIRE(s.runs == std::vector<time_type>{ 2500, 3200 });
+            REQUIRE(counts(s.runs) == ints{ 2500, 3200 });
             // next is cleared before poll runs
-            REQUIRE(s.next_in_poll == std::vector<time_type>{ 0, 0 });
-            REQUIRE(s.next() == 0);
+            REQUIRE(s.next_in_poll == std::vector<time_type>{ time_type(), time_type() });
+            REQUIRE(s.next() == time_type());
         }
         SECTION("opportunistic gap")
         {
-            REQUIRE(o.gaps == std::vector<time_type>{ 0, 1000, 499, 501, 199 });
-            REQUIRE(o.last_run() == 3200);
+            REQUIRE(counts(o.gaps) == ints{ 0, 1000, 1000, 499, 501, 199 });
+            REQUIRE(o.last_run() == us(3200));
         }
         SECTION("arm sequence")
         {
-            REQUIRE(ctx.arms == std::vector<time_type>{ 1001, 2001, 2500, 3001, 3200, 0 });
+            REQUIRE(counts(ctx.arms) == ints{ 1001, 2001, 2500, 3001, 3200, 0 });
         }
         SECTION("spurious wake")
         {
             // Nothing armed, so only opportunistic runs, measuring the gap
-            ctx.clock += 123;
-            ctx.run_once();
+            ctx.clock += duration_type(123);
+            ctx.wait();
+            pass();
 
             REQUIRE(p.runs.size() == 3);
             REQUIRE(s.runs.size() == 2);
-            REQUIRE(o.gaps.back() == 123);
-            REQUIRE(ctx.armed == 0);
+            REQUIRE(o.gaps.back().count() == 123);
+            REQUIRE(ctx.armed == time_type());
         }
         SECTION("cancel")
         {
-            s.schedule(ctx.now() + 500);
+            s.schedule(ctx.now() + duration_type(500));
             s.cancel();
-            REQUIRE(ctx.elect() == 0);
 
-            ctx.clock += 1000;
-            ctx.run_once();
+            ctx.clock += duration_type(1000);
+            ctx.wait();
+            pass();
 
             REQUIRE(s.runs.size() == 2);
-            REQUIRE(o.gaps.back() == 1000);
+            REQUIRE(o.gaps.back().count() == 1000);
+            REQUIRE(ctx.armed == time_type());
         }
     }
 }
