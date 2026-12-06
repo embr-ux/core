@@ -5,6 +5,7 @@ list(TRANSFORM SOURCE_FILES PREPEND ${ROOT_DIR}/test/catch/)
 
 idf_component_register(SRCS
      ${SOURCE_FILES}
+     "scheduler-test.cpp"
      "test_main.cpp"
      INCLUDE_DIRS "."
      WHOLE_ARCHIVE)
