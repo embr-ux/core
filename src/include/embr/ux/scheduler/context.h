@@ -28,6 +28,8 @@ class context
 {
     std::tuple<Pullers&...> pullers_;
 
+    constexpr Derived& derived() { return static_cast<Derived&>(*this); }
+
 protected:
     constexpr explicit context(Pullers&... pullers) : pullers_(pullers...) {}
 
@@ -50,6 +52,33 @@ public:
 
         return result;
     }
+
+    /// One pass of the loop: sleep until the timer notification, then give
+    /// every puller the chance to run (helpers decide whether they are due, and
+    /// opportunistic ones stamp their own last run), then re-arm the timer for
+    /// the new minimum
+    void run_once()
+    {
+        derived().wait();
+
+        const time_type now = derived().now();
+
+        std::apply([&](Pullers&... p)
+        {
+            (p.wake(now), ...);
+        }, pullers_);
+
+        derived().arm(elect());
+    }
+
+    /// Arms for whatever is already scheduled, then loops forever
+    void run()
+    {
+        derived().arm(elect());
+
+        for(;;) run_once();
+    }
 };
+
 
 }

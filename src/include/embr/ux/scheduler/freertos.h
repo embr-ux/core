@@ -19,6 +19,11 @@ class context : public scheduler::context<context<Pullers...>, Pullers...>
     esp_idf::gptimer timer_{};
     TaskHandle_t task_ = nullptr;
 
+    static void bootstrap(void* arg)
+    {
+        static_cast<context*>(arg)->run();
+    }
+
     static bool on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t*, void* user_ctx)
     {
         BaseType_t woken = pdFALSE;
@@ -109,6 +114,25 @@ public:
     {
         if(task_ != nullptr) xTaskNotifyGive(task_);
     }
+
+    /// Binds the calling task, then runs the loop forever
+    void run()
+    {
+        attach();
+        base_type::run();
+    }
+
+    /// Creates the one tiny bootstrap task, whose only job is to run the loop.
+    /// Any other task creation and lifecycle is up to the caller.  Call init()
+    /// first
+    /// @param stack_depth in bytes
+    /// @return pdPASS on success
+    BaseType_t start(const char* name, uint32_t stack_depth, UBaseType_t priority,
+        TaskHandle_t* handle = nullptr)
+    {
+        return xTaskCreate(bootstrap, name, stack_depth, this, priority, handle);
+    }
 };
+
 
 }
