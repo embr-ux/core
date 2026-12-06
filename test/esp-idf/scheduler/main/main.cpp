@@ -19,11 +19,14 @@
 
 using namespace embr::ux::scheduler;
 
-using clk = estd::chrono::esp_clock;
-using time_point = clk::time_point;
-using duration = clk::duration;
-
 namespace {
+
+// Inside the anonymous namespace, so 'clock' hides ::clock() from <time.h>
+// for everything in here.  That's why the test body is run() in here too,
+// rather than in app_main at global scope where the two would clash
+using clock = estd::chrono::esp_clock;
+using time_point = clock::time_point;
+using us = clock::duration;
 
 int pass = 0;
 int fail = 0;
@@ -100,9 +103,9 @@ rec<1> rlong, rcross, rpast;
 rec<8> ropp;
 
 // Pollers: each records into its rec, from poll
-struct periodic1 : periodic<clk>
+struct periodic1 : periodic<clock>
 {
-    periodic1() : periodic(duration(1000)) {}
+    periodic1() : periodic(us(1000)) {}
 
     void poll(time_point now)
     {
@@ -111,9 +114,9 @@ struct periodic1 : periodic<clk>
     }
 };
 
-struct periodic10 : periodic<clk>
+struct periodic10 : periodic<clock>
 {
-    periodic10() : periodic(duration(10000)) {}
+    periodic10() : periodic(us(10000)) {}
 
     void poll(time_point now)
     {
@@ -123,7 +126,7 @@ struct periodic10 : periodic<clk>
 };
 
 // Reschedules itself 25 ms out.  next() must already be zero in poll
-struct shot : one_shot<clk>
+struct shot : one_shot<clock>
 {
     time_point want;
     volatile int next_set_in_poll = 0;
@@ -136,7 +139,7 @@ struct shot : one_shot<clk>
 
         if(rshot.n < nshot)
         {
-            want = now + duration(25000);
+            want = now + us(25000);
             schedule(want);
         }
     }
@@ -144,18 +147,18 @@ struct shot : one_shot<clk>
 
 // Reschedules itself a few microseconds out, which is nearer than a pass
 // takes: arming is right on the edge of past due every time
-struct chain : one_shot<clk>
+struct chain : one_shot<clock>
 {
     volatile int n = 0;
 
     void poll(time_point now)
     {
         n = n + 1;
-        if(n < nchain) schedule(now + duration(20));
+        if(n < nchain) schedule(now + us(20));
     }
 };
 
-struct once : one_shot<clk>
+struct once : one_shot<clock>
 {
     rec<1>* r = nullptr;
     time_point want;
@@ -165,7 +168,7 @@ struct once : one_shot<clk>
 
 // Counts every wake.  If 'notified' is nonzero it is when notify was called,
 // and the wake latency goes into ropp
-struct opp : opportunistic<clk>
+struct opp : opportunistic<clock>
 {
     volatile int n = 0;
     volatile int gap_bad = 0;
@@ -182,7 +185,7 @@ struct opp : opportunistic<clk>
         if(at != 0)
         {
             notified = 0;
-            ropp.add(time_point(duration(at)), now);
+            ropp.add(time_point(us(at)), now);
         }
 
         prev = now;
@@ -233,7 +236,7 @@ void delay_ms(std::uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms)); }
 // Wake the loop having stamped when, for opportunistic's latency
 void kick()
 {
-    o.notified = T(clk::now());
+    o.notified = T(clock::now());
     ctx.notify();
 }
 
@@ -253,9 +256,7 @@ void check_late(const char* name, const rec<Cap>& r)
         name, r.max_late() - r.min_late());
 }
 
-}
-
-extern "C" void app_main()
+void run()
 {
     printf("== scheduler end to end ==\n");
 
@@ -274,7 +275,7 @@ extern "C" void app_main()
     // Scheduled times are exact: periods add up from start with no drift
     printf("periodic:\n");
     {
-        const time_point t0 = clk::now();
+        const time_point t0 = clock::now();
 
         p1.start(t0);
         p10.start(t0);
@@ -303,7 +304,7 @@ extern "C" void app_main()
     // One-shot which reschedules itself from poll, 25 ms apart
     printf("one-shot self reschedule:\n");
     {
-        s.want = clk::now() + duration(5000);
+        s.want = clock::now() + us(5000);
         s.schedule(s.want);
         kick();
 
@@ -320,7 +321,7 @@ extern "C" void app_main()
     printf("cancel:\n");
     {
         cancelled.r = &rlong;
-        cancelled.schedule(clk::now() + duration(300000));
+        cancelled.schedule(clock::now() + us(300000));
         kick();
 
         delay_ms(100);
@@ -338,7 +339,7 @@ extern "C" void app_main()
     printf("cross task schedule:\n");
     {
         cross.r = &rcross;
-        cross.want = clk::now() + duration(3000);
+        cross.want = clock::now() + us(3000);
         cross.schedule(cross.want);
         kick();
 
@@ -353,11 +354,11 @@ extern "C" void app_main()
     printf("past due:\n");
     {
         past.r = &rpast;
-        past.schedule(clk::now() - duration(500));
+        past.schedule(clock::now() - us(500));
         o.notified = 0;
 
         // Stamp by hand so the one-shot's 'sched' is the moment of notify
-        past.want = clk::now();
+        past.want = clock::now();
         ctx.notify();
 
         delay_ms(50);
@@ -376,7 +377,7 @@ extern "C" void app_main()
     {
         longer.r = &rlong;
         rlong.reset();
-        longer.want = clk::now() + duration(500000);
+        longer.want = clock::now() + us(500000);
         longer.schedule(longer.want);
         kick();
 
@@ -422,7 +423,7 @@ extern "C" void app_main()
     // so arming keeps landing on the edge of past due.  It must never stall
     printf("near-now chain:\n");
     {
-        c.schedule(clk::now() + duration(20));
+        c.schedule(clock::now() + us(20));
         kick();
 
         for(int i = 0; i < 200 && c.n < nchain; ++i) delay_ms(10);
@@ -431,4 +432,11 @@ extern "C" void app_main()
     }
 
     printf("SCHEDULER_TEST_RESULT %s pass=%d fail=%d\n", fail ? "FAIL" : "PASS", pass, fail);
+}
+
+}
+
+extern "C" void app_main()
+{
+    run();
 }
