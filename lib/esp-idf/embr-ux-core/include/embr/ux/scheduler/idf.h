@@ -51,13 +51,13 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     }
 
 public:
-    static constexpr std::uint32_t resolution_hz = 1000000;
+    static constexpr uint32_t resolution_hz = 1000000;
 
     /// How early the alarm fires ahead of the armed time.  Never spun away
     /// here: wait() reports the armed time and the caller decides.  Fixed at
     /// build time by Kconfig, see its help for the accuracy versus spin-wait
     /// tradeoff
-    static constexpr std::uint32_t prewake_us = CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US;
+    static constexpr uint32_t prewake_us = CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US;
 
     static_assert(clock_type::period::num == 1 &&
         clock_type::period::den == resolution_hz,
@@ -140,7 +140,7 @@ public:
         // ahead on the gptimer count.  Re-synced on every arm, so drift only
         // counts across one wait.  An early or late alarm costs one extra
         // pass, since a poller not yet due simply gets elected again
-        std::uint64_t count = 0;
+        uint64_t count = 0;
 
         const time_point now = clock_type::now();
         gptimer_.get_raw_count(&count);
@@ -154,8 +154,8 @@ public:
             return;
         }
 
-        const std::uint64_t target = count +
-            static_cast<std::uint64_t>((alarm - now).count());
+        const uint64_t target = count +
+            static_cast<uint64_t>((alarm - now).count());
 
         gptimer_alarm_config_t config{};
 

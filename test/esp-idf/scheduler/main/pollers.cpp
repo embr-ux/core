@@ -7,11 +7,11 @@ namespace test {
 int pass = 0;
 int fail = 0;
 
-static std::int64_t T(time_point t) { return t.time_since_epoch().count(); }
+static int64_t T(time_point t) { return t.time_since_epoch().count(); }
 
 void rec::add(time_point sched, time_point now)
 {
-    const std::int64_t late = T(now) - T(sched);
+    const int64_t late = T(now) - T(sched);
 
     lo = std::min(lo, late);
     hi = std::max(hi, late);
@@ -54,7 +54,7 @@ void opp::poll(time_point now)
     // last_run is the previous run: it must be what we saw last time
     if(n > 0 && last_run() != prev) gap_bad = gap_bad + 1;
 
-    const std::int64_t at = notified;
+    const int64_t at = notified;
 
     if(at != 0)
     {
@@ -75,7 +75,7 @@ opp o;
 
 idf::context ctx;
 
-volatile std::int64_t last_elected = -1;
+volatile int64_t last_elected = -1;
 volatile int reported = 0;
 
 void loop(idf::context& cx)
@@ -110,7 +110,7 @@ void loop(idf::context& cx)
 // 100 Hz pdMS_TO_TICKS rounds down to whole 10 ms ticks, so add a tick rather
 // than come up short.  Only sequences the test's steps: the scheduler itself
 // never waits on a tick
-void delay_ms(std::uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms) + 1); }
+void delay_ms(uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms) + 1); }
 
 void kick()
 {

@@ -15,7 +15,7 @@ namespace {
 // fully deterministic
 struct sim_clock
 {
-    using duration = estd::chrono::duration<std::int64_t, estd::micro>;
+    using duration = estd::chrono::duration<int64_t, estd::micro>;
     using rep = duration::rep;
     using period = duration::period;
     using time_point = estd::chrono::time_point<sim_clock, duration>;
@@ -31,7 +31,7 @@ using time_point = sim_clock::time_point;
 using duration = sim_clock::duration;
 
 // Microseconds since the clock's epoch
-constexpr time_point us(std::int64_t count)
+constexpr time_point us(int64_t count)
 {
     return time_point(duration(count));
 }
@@ -115,9 +115,9 @@ struct accessor_poller : poller_base
     time_point last_run() const { return stamped; }
 };
 
-std::vector<std::int64_t> counts(const std::vector<time_point>& times)
+std::vector<int64_t> counts(const std::vector<time_point>& times)
 {
-    std::vector<std::int64_t> result;
+    std::vector<int64_t> result;
 
     for(const time_point& t : times)
         result.push_back(t.time_since_epoch().count());
@@ -125,9 +125,9 @@ std::vector<std::int64_t> counts(const std::vector<time_point>& times)
     return result;
 }
 
-std::vector<std::int64_t> counts(const std::vector<duration>& durations)
+std::vector<int64_t> counts(const std::vector<duration>& durations)
 {
-    std::vector<std::int64_t> result;
+    std::vector<int64_t> result;
 
     for(const duration& d : durations)
         result.push_back(d.count());
@@ -135,7 +135,7 @@ std::vector<std::int64_t> counts(const std::vector<duration>& durations)
     return result;
 }
 
-using ints = std::vector<std::int64_t>;
+using ints = std::vector<int64_t>;
 
 }
 

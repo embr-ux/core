@@ -1,8 +1,9 @@
 #include <embr/dsp/v1/matrix.h>
 
+#include <estd/cstdint.h>
+
 #include <catch2/catch_all.hpp>
 
-#include <cstdint>
 #include <type_traits>
 
 using namespace embr;

@@ -95,7 +95,7 @@ void run()
     printf("cross task schedule:\n");
     {
         const char* names[] = { "3 ms one-shot", "500 ms one-shot" };
-        const std::int64_t outs[] = { 3000, 500000 };
+        const int64_t outs[] = { 3000, 500000 };
 
         for(int i = 0; i < 2; ++i)
         {
