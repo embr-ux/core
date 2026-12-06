@@ -16,9 +16,6 @@
 
 namespace {
 
-using clk = estd::chrono::esp_clock;
-using duration = clk::duration;
-
 // Wait this long for an alarm which ought to fire
 constexpr TickType_t fire_timeout = pdMS_TO_TICKS(2000);
 
@@ -26,6 +23,11 @@ constexpr TickType_t fire_timeout = pdMS_TO_TICKS(2000);
 
 TEST_CASE("scheduler idf context")
 {
+    // Block scope, so 'clock' hides ::clock() from <time.h> rather than
+    // clashing with it
+    using clock = estd::chrono::esp_clock;
+    using us = clock::duration;
+
     embr::ux::scheduler::idf::context ctx;
 
     REQUIRE(ctx.init() == ESP_OK);
@@ -35,7 +37,7 @@ TEST_CASE("scheduler idf context")
     // Alarm fires a future target, and not grossly early.  Target is 100 ms
     // out, probing at 20 ms must see nothing yet
     {
-        const clk::time_point target = clk::now() + duration(100000);
+        const clock::time_point target = clock::now() + us(100000);
 
         ctx.arm(target);
 
@@ -43,13 +45,13 @@ TEST_CASE("scheduler idf context")
         REQUIRE(ulTaskNotifyTake(pdTRUE, fire_timeout) > 0);
 
         // Allow 1 ms of slack against the target
-        REQUIRE(clk::now() >= target - duration(1000));
+        REQUIRE(clock::now() >= target - us(1000));
     }
 
     // A target already passed wakes right away.  Alarm counts which have
     // passed never fire, so this is the notify path in arm
     {
-        ctx.arm(clk::now() - duration(1000));
+        ctx.arm(clock::now() - us(1000));
 
         REQUIRE(ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(200)) > 0);
     }
@@ -59,7 +61,7 @@ TEST_CASE("scheduler idf context")
     {
         for(int i = 1; i <= 20; ++i)
         {
-            ctx.arm(clk::now() + duration(i));
+            ctx.arm(clock::now() + us(i));
 
             REQUIRE(ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(200)) > 0);
         }
@@ -70,8 +72,8 @@ TEST_CASE("scheduler idf context")
         // Let any late wake from the near-now alarms land, and clear it
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50));
 
-        ctx.arm(clk::now() + duration(30000));
-        ctx.arm(clk::time_point());
+        ctx.arm(clock::now() + us(30000));
+        ctx.arm(clock::time_point());
 
         REQUIRE(ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100)) == 0);
     }
