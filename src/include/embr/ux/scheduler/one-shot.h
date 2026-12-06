@@ -29,14 +29,14 @@ public:
     /// Zeroing next is all it takes
     void cancel() { next_ = time_point(); }
 
-    /// When due, next is cleared right away so it polls only once
-    bool due(time_point now)
+    constexpr bool due(time_point now) const
     {
-        if(next_ == time_point() || next_ > now) return false;
-
-        next_ = time_point();
-        return true;
+        return next_ != time_point() && next_ <= now;
     }
+
+    /// Clears next so it polls only once.  Runs before poll, so poll may
+    /// schedule() again
+    void consume(time_point) { next_ = time_point(); }
 
     void ran(time_point) {}
 };

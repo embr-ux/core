@@ -55,7 +55,8 @@ public:
     }
 
     /// Gives 'p' its chance to run via wake() (helpers decide whether they
-    /// are due, and opportunistic ones stamp their own last run), then
+    /// are due and take the slot off their schedule, opportunistic ones stamp
+    /// their own last run), then
     /// folds its next timestamp into the election.  Folding comes after the
     /// run so a poller which reschedules itself is seen
     template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>

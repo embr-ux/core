@@ -31,14 +31,14 @@ public:
 
     void stop() { next_ = time_point(); }
 
-    /// When due, next poll is advanced right away so poll may stop() us
-    bool due(time_point now)
+    constexpr bool due(time_point now) const
     {
-        if(next_ == time_point() || next_ > now) return false;
-
-        next_ += period_;
-        return true;
+        return next_ != time_point() && next_ <= now;
     }
+
+    /// Advances next poll by one period, from the scheduled time rather than
+    /// 'now' so there's no drift.  Runs before poll, so poll may stop() us
+    void consume(time_point) { next_ += period_; }
 
     void ran(time_point) {}
 };

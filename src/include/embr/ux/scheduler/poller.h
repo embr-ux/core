@@ -11,7 +11,8 @@ namespace embr::ux::scheduler {
 /// check under c++17
 struct poller_base {};
 
-/// Gives 'p' its chance to run: polls if due, then lets it know it ran
+/// Gives 'p' its chance to run: if due, consumes the due slot, polls, then
+/// lets it know it ran
 template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
 void wake(P& p, typename P::time_point now)
 {
@@ -20,6 +21,7 @@ void wake(P& p, typename P::time_point now)
 
     if(!p.due(now)) return;
 
+    p.consume(now);
     p.poll(now);
     p.ran(now);
 }

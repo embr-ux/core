@@ -16,9 +16,15 @@
 //  Poller:       'p.poll(now)' with 'time_point now'
 //                Also a 'time_point' type, which must be the Clock's
 //  Schedulable:  a Poller which also has
-//                'time_point next() const'  zero when asleep
-//                'bool due(time_point now)' true when poll should run now
-//                'void ran(time_point now)' after poll has run
+//                'time_point next() const'      zero when asleep
+//                'bool due(time_point now) const' true when poll should run
+//                                               now.  A pure query
+//                'void consume(time_point now)' takes the due slot off the
+//                                               schedule, before poll runs
+//                'void ran(time_point now)'     after poll has run
+//                wake() runs them in that order: due, consume, poll, ran.
+//                consume coming before poll means a poller which reschedules
+//                itself inside poll is not clobbered
 //
 // The poller helpers (periodic, one_shot, opportunistic) supply all but 'poll'
 
@@ -48,7 +54,8 @@ concept Schedulable = Poller<T> &&
     requires(T& p, const T& cp, typename T::time_point now)
 {
     { cp.next() } -> std::convertible_to<typename T::time_point>;
-    { p.due(now) } -> std::convertible_to<bool>;
+    { cp.due(now) } -> std::convertible_to<bool>;
+    p.consume(now);
     p.ran(now);
 };
 

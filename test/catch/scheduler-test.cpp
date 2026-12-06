@@ -143,6 +143,44 @@ TEST_CASE("scheduler")
         REQUIRE(us(1000) + duration(500) == us(1500));
         REQUIRE((us(2500) - us(1000)).count() == 1500);
     }
+    SECTION("due is a pure query")
+    {
+        p.start(sim_clock::now());
+        s.schedule(us(2500));
+
+        const test_periodic& cp = p;
+        const test_one_shot& cs = s;
+        const test_opportunistic& co = o;
+
+        // Callable on const, and asking repeatedly changes nothing
+        REQUIRE_FALSE(cp.due(us(1000)));
+        REQUIRE(cp.due(us(1001)));
+        REQUIRE(cp.due(us(1001)));
+        REQUIRE(p.next() == us(1001));
+
+        REQUIRE_FALSE(cs.due(us(2499)));
+        REQUIRE(cs.due(us(2500)));
+        REQUIRE(cs.due(us(2500)));
+        REQUIRE(s.next() == us(2500));
+
+        REQUIRE(co.due(us(1)));
+        REQUIRE(o.last_run() == time_point());
+
+        // consume is where the schedule moves
+        p.consume(us(1001));
+        REQUIRE(p.next() == us(2001));
+        s.consume(us(2500));
+        REQUIRE(s.next() == time_point());
+    }
+    SECTION("one-shot reschedule from poll survives")
+    {
+        s.schedule(us(2500));
+
+        wake(s, us(2500));
+
+        REQUIRE(counts(s.runs) == ints{ 2500 });
+        REQUIRE(s.next() == us(3200));
+    }
     SECTION("begin")
     {
         REQUIRE(ctx.begin() == us(1));
