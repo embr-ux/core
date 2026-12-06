@@ -11,12 +11,12 @@ namespace embr::ux::scheduler::idf {
 
 /// context on esp_timer time, which arms an esp-idf gptimer to wake the loop.
 /// Fine granularity: the alarm fires an ISR which notifies the task running
-/// the loop through the notifier.  The loop looks like:
+/// the loop.  The loop looks like:
 ///
 ///     ctx.start();
 ///     ctx.poll(a);
 ///     ctx.arm(ctx.elected());
-///     ctx.notifier().wait();
+///     ctx.wait();
 class context : public scheduler::context<estd::chrono::esp_clock>
 {
     using clock_type = estd::chrono::esp_clock;
@@ -35,6 +35,19 @@ public:
         clock_type::period::den == resolution_hz,
         "esp_clock is microseconds, so the gptimer must run at 1 MHz");
 
+    /// Binds the calling task as the one that sleeps in wait() and gets
+    /// notified.  Call from the task that runs the loop, unless it was made
+    /// by the bootstrap, which does this for you
+    void attach() { notifier_.attach(); }
+
+    /// Sleeps until the alarm or notify()
+    void wait() { notifier_.wait(); }
+
+    /// Wakes the loop from task context, e.g. after another task reschedules
+    /// a poller
+    void notify() { notifier_.notify(); }
+
+    /// Only needed for the bootstrap task: 'notifier().start(run, arg, ...)'
     freertos::notifier& notifier() { return notifier_; }
 
     /// Creates, enables and starts the gptimer.  Call before anything arms it
