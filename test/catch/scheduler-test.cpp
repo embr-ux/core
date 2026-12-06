@@ -83,6 +83,19 @@ struct test_opportunistic : opportunistic<sim_clock>
     }
 };
 
+// Bare poller: only poll, next and due, consume and ran come from poller_base
+struct bare_poller : poller_base
+{
+    using time_point = sim_clock::time_point;
+
+    time_point at;
+    int polls = 0;
+
+    time_point next() const { return at; }
+    bool due(time_point now) const { return at != time_point() && at <= now; }
+    void poll(time_point) { ++polls; }
+};
+
 std::vector<std::int64_t> counts(const std::vector<time_point>& times)
 {
     std::vector<std::int64_t> result;
@@ -171,6 +184,21 @@ TEST_CASE("scheduler")
         REQUIRE(p.next() == us(2001));
         s.consume(us(2500));
         REQUIRE(s.next() == time_point());
+    }
+    SECTION("poller_base defaults")
+    {
+        bare_poller b;
+
+        b.at = us(500);
+
+        // Never consumed, so stays due
+        wake(b, us(500));
+        wake(b, us(600));
+        REQUIRE(b.polls == 2);
+
+        ctx.begin();
+        ctx.poll(b);
+        REQUIRE(ctx.end() == us(500));
     }
     SECTION("one-shot reschedule from poll survives")
     {

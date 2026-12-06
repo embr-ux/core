@@ -26,7 +26,8 @@
 //                consume coming before poll means a poller which reschedules
 //                itself inside poll is not clobbered
 //
-// The poller helpers (periodic, one_shot, opportunistic) supply all but 'poll'
+// poller_base supplies do-nothing consume and ran.  The poller helpers
+// (periodic, one_shot, opportunistic) supply all but 'poll'
 
 #if __cpp_concepts
 #include <concepts>

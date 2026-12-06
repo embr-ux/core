@@ -39,8 +39,6 @@ public:
     /// Advances next poll by one period, from the scheduled time rather than
     /// 'now' so there's no drift.  Runs before poll, so poll may stop() us
     void consume(time_point) { next_ += period_; }
-
-    void ran(time_point) {}
 };
 
 }

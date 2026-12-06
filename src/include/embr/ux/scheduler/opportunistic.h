@@ -28,9 +28,6 @@ public:
     /// Straight call to poll on any wake
     constexpr bool due(time_point) const { return true; }
 
-    /// Nothing scheduled to take off
-    void consume(time_point) {}
-
     /// Stamps last run
     void ran(time_point now) { last_run_ = now; }
 };

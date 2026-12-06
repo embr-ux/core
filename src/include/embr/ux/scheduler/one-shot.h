@@ -37,8 +37,6 @@ public:
     /// Clears next so it polls only once.  Runs before poll, so poll may
     /// schedule() again
     void consume(time_point) { next_ = time_point(); }
-
-    void ran(time_point) {}
 };
 
 }

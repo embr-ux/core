@@ -8,8 +8,16 @@
 namespace embr::ux::scheduler {
 
 /// Tag base every poller inherits, backing up the concepts with an is_base_of
-/// check under c++17
-struct poller_base {};
+/// check under c++17.  Also supplies do-nothing consume and ran, which a
+/// poller hides with its own when it has something to do
+struct poller_base
+{
+    template <class TimePoint>
+    void consume(TimePoint) {}
+
+    template <class TimePoint>
+    void ran(TimePoint) {}
+};
 
 /// Gives 'p' its chance to run: if due, consumes the due slot, polls, then
 /// lets it know it ran
