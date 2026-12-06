@@ -21,12 +21,17 @@
 //                                               now.  A pure query
 //                'void consume(time_point now)' takes the due slot off the
 //                                               schedule, before poll runs
-//                'void ran(time_point now)'     after poll has run
-//                wake() runs them in that order: due, consume, poll, ran.
+//                'void last_run(time_point now)' after poll has run, stamps
+//                                               the run
+//                wake() runs them in that order: due, consume, poll,
+//                last_run.
 //                consume coming before poll means a poller which reschedules
 //                itself inside poll is not clobbered
 //
-// poller_base supplies do-nothing consume and ran.  The poller helpers
+// poller_base supplies do-nothing consume and last_run.  A poller declaring
+// only the 'last_run() const' accessor hides the base's last_run mutator, so
+// it must add 'using poller_base::last_run;' to bring it back.  The poller
+// helpers
 // (periodic, one_shot, opportunistic) supply all but 'poll'
 
 #if __cpp_concepts
@@ -57,7 +62,7 @@ concept Schedulable = Poller<T> &&
     { cp.next() } -> std::convertible_to<typename T::time_point>;
     { cp.due(now) } -> std::convertible_to<bool>;
     p.consume(now);
-    p.ran(now);
+    p.last_run(now);
 };
 
 }}

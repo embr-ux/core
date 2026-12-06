@@ -83,7 +83,8 @@ struct test_opportunistic : opportunistic<sim_clock>
     }
 };
 
-// Bare poller: only poll, next and due, consume and ran come from poller_base
+// Bare poller: only poll, next and due, consume and last_run come from
+// poller_base
 struct bare_poller : poller_base
 {
     using time_point = sim_clock::time_point;
@@ -94,6 +95,24 @@ struct bare_poller : poller_base
     time_point next() const { return at; }
     bool due(time_point now) const { return at != time_point() && at <= now; }
     void poll(time_point) { ++polls; }
+};
+
+// Keeps its own last run, stamped from poll, and only declares the accessor.
+// That hides poller_base's last_run mutator, so the using brings it back
+struct accessor_poller : poller_base
+{
+    using time_point = sim_clock::time_point;
+    using poller_base::last_run;
+
+    time_point at;
+    time_point stamped;
+
+    time_point next() const { return at; }
+    bool due(time_point now) const { return at != time_point() && at <= now; }
+    void consume(time_point) { at = time_point(); }
+    void poll(time_point now) { stamped = now; }
+
+    time_point last_run() const { return stamped; }
 };
 
 std::vector<std::int64_t> counts(const std::vector<time_point>& times)
@@ -199,6 +218,25 @@ TEST_CASE("scheduler")
         ctx.start();
         ctx.poll(b);
         REQUIRE(ctx.elected() == us(500));
+    }
+    SECTION("accessor only last_run")
+    {
+        accessor_poller a;
+
+        a.at = us(700);
+
+        wake(a, us(650));
+        REQUIRE(a.last_run() == time_point());
+
+        // The base's no-op mutator runs after poll, so the accessor reads
+        // what poll stamped
+        wake(a, us(700));
+        REQUIRE(a.last_run() == us(700));
+        REQUIRE(a.next() == time_point());
+
+        // The mutator is reachable, and still a no-op
+        a.last_run(us(900));
+        REQUIRE(a.last_run() == us(700));
     }
     SECTION("one-shot reschedule from poll survives")
     {

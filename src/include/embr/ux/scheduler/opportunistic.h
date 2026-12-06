@@ -29,7 +29,7 @@ public:
     constexpr bool due(time_point) const { return true; }
 
     /// Stamps last run
-    void ran(time_point now) { last_run_ = now; }
+    void last_run(time_point now) { last_run_ = now; }
 };
 
 }

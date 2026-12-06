@@ -8,7 +8,7 @@
 namespace embr::ux::scheduler {
 
 /// Tag base every poller inherits, backing up the concepts with an is_base_of
-/// check under c++17.  Also supplies do-nothing consume and ran, which a
+/// check under c++17.  Also supplies do-nothing consume and last_run, which a
 /// poller hides with its own when it has something to do
 struct poller_base
 {
@@ -16,11 +16,11 @@ struct poller_base
     void consume(TimePoint) {}
 
     template <class TimePoint>
-    void ran(TimePoint) {}
+    void last_run(TimePoint) {}
 };
 
 /// Gives 'p' its chance to run: if due, consumes the due slot, polls, then
-/// lets it know it ran
+/// stamps its last run
 template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
 void wake(P& p, typename P::time_point now)
 {
@@ -31,7 +31,7 @@ void wake(P& p, typename P::time_point now)
 
     p.consume(now);
     p.poll(now);
-    p.ran(now);
+    p.last_run(now);
 }
 
 }
