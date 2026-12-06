@@ -1,5 +1,18 @@
 #pragma once
 
+// Prepped, not used yet
+#ifndef FEATURE_EMBR_UX_SCHED_AGGRESSIVE_INLINE
+#define FEATURE_EMBR_UX_SCHED_AGGRESSIVE_INLINE 1
+#endif
+
+#if defined(__GNUC__) and !defined(__clang__) and FEATURE_EMBR_UX_SCHED_AGGRESSIVE_INLINE
+#define EMBR_UX_SCHED_INLINE inline __attribute__((always_inline, optimize("tree-sra,dse")))
+#define EMBR_UX_SCHED_INLINE_FLATTEN inline __attribute__((always_inline, flatten, optimize("tree-sra,dse")))
+#else
+#define EMBR_UX_SCHED_INLINE
+#define EMBR_UX_SCHED_INLINE_FLATTEN
+#endif
+
 namespace embr::ux::scheduler {
 
 /// Base every poller inherits, supplying do-nothing consume and last_run.

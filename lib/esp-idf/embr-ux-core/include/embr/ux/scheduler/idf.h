@@ -43,6 +43,8 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     /// task touches it
     time_point armed_{};
 
+    // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
+    // out of the alarm ISR
     static bool on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t*, void* user_ctx)
     {
         return static_cast<context*>(user_ctx)->notifier_.notify_from_isr();

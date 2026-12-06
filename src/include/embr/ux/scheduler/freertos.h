@@ -44,6 +44,7 @@ public:
     /// Wakes the loop from an ISR
     /// @return true if a higher priority task was woken, which is what an
     /// ISR callback hands back to request a yield
+    // TODO: Could be IRAM_ATTR and inlined, see idf::context::on_alarm
     bool notify_from_isr()
     {
         assert(task_ != nullptr);
