@@ -5,4 +5,5 @@ set(SOURCE_FILES
     service-test.cpp
     dsp-test.cpp
     scheduler-test.cpp
+    sequencer-test.cpp
 )
