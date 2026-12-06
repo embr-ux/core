@@ -2,7 +2,7 @@
 
 #include "concepts.h"
 #include "fwd.h"
-#include "puller.h"
+#include "poller.h"
 
 #include <tuple>
 
@@ -18,24 +18,24 @@ constexpr time_type min_nonzero(time_type a, time_type b)
 
 }
 
-/// Elects when to wake next across a fixed set of pullers.  The platform
+/// Elects when to wake next across a fixed set of pollers.  The platform
 /// supplies timing through Derived:
 ///  - 'time_type now()'
 ///  - 'void arm(time_type next)'
 ///  - 'void wait()'
-/// @tparam Pullers each is held by reference, so they must outlive the context
-template <class Derived, ESTD_CPP_CONCEPT(concepts::Schedulable) ...Pullers>
+/// @tparam Pollers each is held by reference, so they must outlive the context
+template <class Derived, ESTD_CPP_CONCEPT(concepts::Schedulable) ...Pollers>
 class context
 {
-    std::tuple<Pullers&...> pullers_;
+    std::tuple<Pollers&...> pollers_;
 
     constexpr Derived& derived() { return static_cast<Derived&>(*this); }
 
 protected:
-    constexpr explicit context(Pullers&... pullers) : pullers_(pullers...) {}
+    constexpr explicit context(Pollers&... pollers) : pollers_(pollers...) {}
 
 public:
-    /// Earliest nonzero next timestamp across all pullers, or zero if all are
+    /// Earliest nonzero next timestamp across all pollers, or zero if all are
     /// asleep
     // TODO: Fine vs coarse granularity diverges here.  Fine elects the exact
     // next timestamp and the timer is armed for precisely that.  Coarse would
@@ -46,16 +46,16 @@ public:
     {
         time_type result = 0;
 
-        std::apply([&](const Pullers&... p)
+        std::apply([&](const Pollers&... p)
         {
             ((result = detail::min_nonzero(result, p.next())), ...);
-        }, pullers_);
+        }, pollers_);
 
         return result;
     }
 
     /// One pass of the loop: sleep until the timer notification, then give
-    /// every puller the chance to run via wake() (helpers decide whether they
+    /// every poller the chance to run via wake() (helpers decide whether they
     /// are due, and opportunistic ones stamp their own last run), then re-arm
     /// the timer for the new minimum
     void run_once()
@@ -64,10 +64,10 @@ public:
 
         const time_type now = derived().now();
 
-        std::apply([&](Pullers&... p)
+        std::apply([&](Pollers&... p)
         {
             (scheduler::wake(p, now), ...);
-        }, pullers_);
+        }, pollers_);
 
         derived().arm(elect());
     }

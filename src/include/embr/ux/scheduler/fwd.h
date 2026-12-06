@@ -4,22 +4,22 @@
 
 namespace embr::ux::scheduler {
 
-/// Timestamp handed to and from pullers, in hardware timer ticks.
+/// Timestamp handed to and from pollers, in hardware timer ticks.
 /// Zero means don't wake/asleep, so time zero is off-limits as an actual time
 // DEBT: Wraparound is not handled
 using time_type = std::uint64_t;
 
-/// Tag base every puller inherits.  A puller supplies 'void pull(time_type now)',
+/// Tag base every poller inherits.  A poller supplies 'void poll(time_type now)',
 /// see concepts.h for the full contract
-struct puller_base;
+struct poller_base;
 
-/// Pulls repeatedly at a fixed period
+/// Polls repeatedly at a fixed period
 class periodic;
 
-/// Pulls once at a scheduled time
+/// Polls once at a scheduled time
 class one_shot;
 
-/// Pulls on every wake, whatever the cause
+/// Polls on every wake, whatever the cause
 class opportunistic;
 
 /// How precisely a wake is timed

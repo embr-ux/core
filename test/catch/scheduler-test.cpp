@@ -11,17 +11,17 @@ namespace {
 // Single threaded, simulated clock.  wait() jumps the clock to whatever was
 // last armed, so each run_once() is fully deterministic.  When nothing is
 // armed the clock stays put, which stands in for a spurious or notify wake
-template <class... Pullers>
-class sim_context : public context<sim_context<Pullers...>, Pullers...>
+template <class... Pollers>
+class sim_context : public context<sim_context<Pollers...>, Pollers...>
 {
-    using base_type = context<sim_context<Pullers...>, Pullers...>;
+    using base_type = context<sim_context<Pollers...>, Pollers...>;
 
 public:
     time_type clock = 1;
     time_type armed = 0;
     std::vector<time_type> arms;
 
-    explicit sim_context(Pullers&... pullers) : base_type(pullers...) {}
+    explicit sim_context(Pollers&... pollers) : base_type(pollers...) {}
 
     time_type now() const { return clock; }
 
@@ -37,29 +37,29 @@ public:
     }
 };
 
-// Stops itself after 3 pulls
+// Stops itself after 3 polls
 struct test_periodic : periodic
 {
     std::vector<time_type> runs;
 
     test_periodic() : periodic(1000) {}
 
-    void pull(time_type now)
+    void poll(time_type now)
     {
         runs.push_back(now);
         if(runs.size() == 3) stop();
     }
 };
 
-// Reschedules itself once, 700 ticks after its first pull
+// Reschedules itself once, 700 ticks after its first poll
 struct test_one_shot : one_shot
 {
     std::vector<time_type> runs;
-    std::vector<time_type> next_in_pull;
+    std::vector<time_type> next_in_poll;
 
-    void pull(time_type now)
+    void poll(time_type now)
     {
-        next_in_pull.push_back(next());
+        next_in_poll.push_back(next());
         runs.push_back(now);
         if(runs.size() == 1) schedule(now + 700);
     }
@@ -70,7 +70,7 @@ struct test_opportunistic : opportunistic
 {
     std::vector<time_type> gaps;
 
-    void pull(time_type now)
+    void poll(time_type now)
     {
         gaps.push_back(last_run() == 0 ? 0 : now - last_run());
     }
@@ -123,8 +123,8 @@ TEST_CASE("scheduler")
         SECTION("one-shot self reschedule")
         {
             REQUIRE(s.runs == std::vector<time_type>{ 2500, 3200 });
-            // next is cleared before pull runs
-            REQUIRE(s.next_in_pull == std::vector<time_type>{ 0, 0 });
+            // next is cleared before poll runs
+            REQUIRE(s.next_in_poll == std::vector<time_type>{ 0, 0 });
             REQUIRE(s.next() == 0);
         }
         SECTION("opportunistic gap")

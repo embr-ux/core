@@ -11,10 +11,10 @@ namespace embr::ux::scheduler::freertos {
 
 /// Fine granularity context on an esp-idf gptimer: the timer alarm fires an
 /// ISR which notifies the task running the loop.  Timestamps are timer ticks
-template <class... Pullers>
-class context : public scheduler::context<context<Pullers...>, Pullers...>
+template <class... Pollers>
+class context : public scheduler::context<context<Pollers...>, Pollers...>
 {
-    using base_type = scheduler::context<context<Pullers...>, Pullers...>;
+    using base_type = scheduler::context<context<Pollers...>, Pollers...>;
 
     esp_idf::gptimer timer_{};
     TaskHandle_t task_ = nullptr;
@@ -37,7 +37,7 @@ class context : public scheduler::context<context<Pullers...>, Pullers...>
 public:
     static constexpr std::uint32_t resolution_hz = 1000000;
 
-    explicit context(Pullers&... pullers) : base_type(pullers...) {}
+    explicit context(Pollers&... pollers) : base_type(pollers...) {}
 
     /// Creates, enables and starts the timer.  Call before anything arms it
     esp_err_t init()
@@ -109,7 +109,7 @@ public:
     void wait() { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); }
 
     /// Wakes the loop from task context, e.g. after another task reschedules
-    /// a puller
+    /// a poller
     void notify()
     {
         if(task_ != nullptr) xTaskNotifyGive(task_);

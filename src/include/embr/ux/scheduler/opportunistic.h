@@ -1,11 +1,11 @@
 #pragma once
 
-#include "puller.h"
+#include "poller.h"
 
 namespace embr::ux::scheduler {
 
-/// Inherit and supply 'void pull(time_type now)'
-class opportunistic : public puller_base
+/// Inherit and supply 'void poll(time_type now)'
+class opportunistic : public poller_base
 {
     time_type last_run_ = 0;
 
@@ -16,11 +16,11 @@ public:
     /// Never requests a wake of its own
     constexpr time_type next() const { return 0; }
 
-    /// When pull last started, or zero if it never has.  Within pull this is
+    /// When poll last started, or zero if it never has.  Within poll this is
     /// the previous run, so the gap is 'now - last_run()'
     constexpr time_type last_run() const { return last_run_; }
 
-    /// Straight call to pull on any wake
+    /// Straight call to poll on any wake
     constexpr bool due(time_type) const { return true; }
 
     /// Stamps last run
