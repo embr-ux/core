@@ -4,8 +4,8 @@
 
 namespace embr::ux::scheduler {
 
-template <class Derived>
-class one_shot : public puller<Derived>
+/// Inherit and supply 'void pull(time_type now)'
+class one_shot : public puller_base
 {
     time_type next_ = 0;
 
@@ -24,14 +24,16 @@ public:
     /// Zeroing next is all it takes
     void cancel() { next_ = 0; }
 
-    /// Pulls if due, once
-    void wake(time_type now)
+    /// When due, next is cleared right away so it pulls only once
+    bool due(time_type now)
     {
-        if(next_ == 0 || next_ > now) return;
+        if(next_ == 0 || next_ > now) return false;
 
         next_ = 0;
-        this->invoke(now);
+        return true;
     }
+
+    void ran(time_type) {}
 };
 
 }

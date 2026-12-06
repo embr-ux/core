@@ -9,21 +9,17 @@ namespace embr::ux::scheduler {
 // DEBT: Wraparound is not handled
 using time_type = std::uint64_t;
 
-/// CRTP base of everything the scheduler pulls from.  Derived provides
-/// 'void pull(time_type now)'
-template <class Derived>
-class puller;
+/// Tag base every puller inherits.  A puller supplies 'void pull(time_type now)',
+/// see concepts.h for the full contract
+struct puller_base;
 
 /// Pulls repeatedly at a fixed period
-template <class Derived>
 class periodic;
 
 /// Pulls once at a scheduled time
-template <class Derived>
 class one_shot;
 
 /// Pulls on every wake, whatever the cause
-template <class Derived>
 class opportunistic;
 
 /// How precisely a wake is timed

@@ -7,25 +7,21 @@
 
 namespace embr::ux::scheduler {
 
-/// Duck typed, not virtual: Derived supplies 'void pull(time_type now)' and
-/// this base routes to it without any vtable cost
-template <class Derived>
-class puller
+/// Tag base every puller inherits, backing up the concepts with an is_base_of
+/// check under c++17
+struct puller_base {};
+
+/// Gives 'p' its chance to run: pulls if due, then lets it know it ran
+template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
+void wake(P& p, time_type now)
 {
-protected:
-    puller() = default;
+    static_assert(std::is_base_of<puller_base, P>::value,
+        "pullers must inherit from puller_base");
 
-public:
-    /// Call Derived::pull.  Derived defaulted so its concept is checked at the
-    /// call, when Derived is complete (c++20 and up)
-    template <ESTD_CPP_CONCEPT(concepts::Puller) D = Derived>
-    void invoke(time_type now)
-    {
-        static_assert(std::is_base_of<puller<D>, D>::value,
-            "Derived must inherit from puller<Derived>");
+    if(!p.due(now)) return;
 
-        static_cast<D&>(*this).pull(now);
-    }
-};
+    p.pull(now);
+    p.ran(now);
+}
 
 }

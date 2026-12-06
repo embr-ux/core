@@ -4,8 +4,8 @@
 
 namespace embr::ux::scheduler {
 
-template <class Derived>
-class opportunistic : public puller<Derived>
+/// Inherit and supply 'void pull(time_type now)'
+class opportunistic : public puller_base
 {
     time_type last_run_ = 0;
 
@@ -20,12 +20,11 @@ public:
     /// the previous run, so the gap is 'now - last_run()'
     constexpr time_type last_run() const { return last_run_; }
 
-    /// Straight call to pull on any wake, then stamp last run
-    void wake(time_type now)
-    {
-        this->invoke(now);
-        last_run_ = now;
-    }
+    /// Straight call to pull on any wake
+    constexpr bool due(time_type) const { return true; }
+
+    /// Stamps last run
+    void ran(time_type now) { last_run_ = now; }
 };
 
 }

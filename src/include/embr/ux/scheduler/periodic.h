@@ -4,8 +4,8 @@
 
 namespace embr::ux::scheduler {
 
-template <class Derived>
-class periodic : public puller<Derived>
+/// Inherit and supply 'void pull(time_type now)'
+class periodic : public puller_base
 {
     time_type next_ = 0;
     const time_type period_;
@@ -25,14 +25,16 @@ public:
 
     void stop() { next_ = 0; }
 
-    /// Pulls if due.  Next pull is advanced first, so pull may stop() us
-    void wake(time_type now)
+    /// When due, next pull is advanced right away so pull may stop() us
+    bool due(time_type now)
     {
-        if(next_ == 0 || next_ > now) return;
+        if(next_ == 0 || next_ > now) return false;
 
         next_ += period_;
-        this->invoke(now);
+        return true;
     }
+
+    void ran(time_type) {}
 };
 
 }

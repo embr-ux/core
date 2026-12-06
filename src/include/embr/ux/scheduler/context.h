@@ -2,6 +2,7 @@
 
 #include "concepts.h"
 #include "fwd.h"
+#include "puller.h"
 
 #include <tuple>
 
@@ -54,9 +55,9 @@ public:
     }
 
     /// One pass of the loop: sleep until the timer notification, then give
-    /// every puller the chance to run (helpers decide whether they are due, and
-    /// opportunistic ones stamp their own last run), then re-arm the timer for
-    /// the new minimum
+    /// every puller the chance to run via wake() (helpers decide whether they
+    /// are due, and opportunistic ones stamp their own last run), then re-arm
+    /// the timer for the new minimum
     void run_once()
     {
         derived().wait();
@@ -65,7 +66,7 @@ public:
 
         std::apply([&](Pullers&... p)
         {
-            (p.wake(now), ...);
+            (scheduler::wake(p, now), ...);
         }, pullers_);
 
         derived().arm(elect());
