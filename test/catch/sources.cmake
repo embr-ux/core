@@ -3,4 +3,5 @@ set(SOURCE_FILES
     property-test.cpp
     freertos-test.cpp
     service-test.cpp
+    dsp-test.cpp
 )

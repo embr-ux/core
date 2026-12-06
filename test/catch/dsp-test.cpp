@@ -1,0 +1,277 @@
+#include <embr/dsp/v1/matrix.h>
+
+#include <catch2/catch_all.hpp>
+
+#include <cstdint>
+#include <type_traits>
+
+using namespace embr;
+
+// Exercises every 2D scalar op and verifies every element of every row, guarding
+// the flat walk against being miscompiled.  Scalar comes in through a volatile
+// so the compiler can't constant fold the results
+template <class T, std::size_t R, std::size_t C>
+static void scalar_flat_walk(T scalar)
+{
+    using matrix_type = dsp::matrix<T, R, C>;
+
+    volatile T vs = scalar;
+    const T s = vs;
+
+    matrix_type initial;
+
+    for(std::size_t r = 0; r < R; ++r)
+        for(std::size_t c = 0; c < C; ++c)
+            initial[r][c] = T(r * C + c + 1);
+
+    for(int op = 0; op < 4; ++op)
+    {
+        matrix_type m = initial;
+
+        switch(op)
+        {
+            case 0: m += s; break;
+            case 1: m -= s; break;
+            case 2: m *= s; break;
+            case 3: m /= s; break;
+        }
+
+        for(std::size_t r = 0; r < R; ++r)
+            for(std::size_t c = 0; c < C; ++c)
+            {
+                T expected = initial[r][c];
+
+                switch(op)
+                {
+                    case 0: expected += s; break;
+                    case 1: expected -= s; break;
+                    case 2: expected *= s; break;
+                    case 3: expected /= s; break;
+                }
+
+                INFO("op " << op << " row " << r << " col " << c);
+                REQUIRE(m[r][c] == expected);
+            }
+    }
+}
+
+TEST_CASE("dsp")
+{
+    SECTION("layout")
+    {
+        static_assert(sizeof(dsp::matrix<uint8_t, 2>) == 2);
+        static_assert(sizeof(dsp::matrix<uint8_t, 3>) == 3);
+        static_assert(sizeof(dsp::matrix<uint8_t, 4>) == 4);
+        static_assert(sizeof(dsp::matrix<uint8_t, 2, 2>) == 4);
+        static_assert(sizeof(dsp::matrix<uint8_t, 3, 3>) == 9);
+        static_assert(sizeof(dsp::matrix<uint8_t, 4, 4>) == 16);
+        static_assert(sizeof(dsp::matrix<uint8_t, 3, 4>) == 12);
+
+        // Exactly the plain array, no base or padding overhead
+        static_assert(sizeof(dsp::matrix<uint16_t, 3>) == sizeof(uint16_t[3]));
+        static_assert(sizeof(dsp::matrix<int, 4>) == sizeof(int[4]));
+        static_assert(sizeof(dsp::matrix<float, 3, 3>) == sizeof(float[3][3]));
+        static_assert(sizeof(dsp::matrix<int16_t, 2, 4>) == sizeof(int16_t[2][4]));
+
+        static_assert(std::is_trivially_copyable_v<dsp::matrix<uint8_t, 3>>);
+        static_assert(std::is_trivially_copyable_v<dsp::matrix<uint8_t, 4, 4>>);
+        static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 3>>);
+        static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 4, 4>>);
+    }
+    SECTION("1d")
+    {
+        dsp::matrix<uint8_t, 3> v{ 1, 2, 3 };
+        const auto& cv = v;
+
+        static_assert(dsp::matrix<uint8_t, 3>::size() == 3);
+
+        REQUIRE(v[0] == 1);
+        REQUIRE(cv[2] == 3);
+
+        v[1] = 200;
+
+        REQUIRE(cv[1] == 200);
+    }
+    SECTION("2d")
+    {
+        dsp::matrix<uint8_t, 2, 3> m{{ { 1, 2, 3 }, { 4, 5, 6 } }};
+        const auto& cm = m;
+
+        static_assert(decltype(m)::rows() == 2);
+        static_assert(decltype(m)::cols() == 3);
+
+        REQUIRE(m[0][2] == 3);
+        REQUIRE(cm[1][0] == 4);
+
+        m[1][2] = 255;
+
+        REQUIRE(cm[1][2] == 255);
+    }
+    SECTION("multiply")
+    {
+        SECTION("2d * 2d")
+        {
+            constexpr dsp::matrix<uint8_t, 2, 3> lhs{{ { 1, 2, 3 }, { 4, 5, 6 } }};
+            constexpr dsp::matrix<uint8_t, 3, 2> rhs{{ { 7, 8 }, { 9, 10 }, { 11, 12 } }};
+
+            constexpr auto r = lhs * rhs;
+
+            static_assert(std::is_same_v<decltype(r), const dsp::matrix<int, 2, 2>>);
+            static_assert(r[0][0] == 58);
+
+            REQUIRE(r[0][1] == 64);
+            REQUIRE(r[1][0] == 139);
+            REQUIRE(r[1][1] == 154);
+        }
+        SECTION("2d * 1d")
+        {
+            constexpr dsp::matrix<uint8_t, 3, 3> m{{ { 1, 0, 0 }, { 0, 2, 0 }, { 0, 0, 3 } }};
+            constexpr dsp::matrix<uint8_t, 3> v{ 255, 255, 255 };
+
+            constexpr auto r = m * v;
+
+            static_assert(std::is_same_v<decltype(r), const dsp::matrix<int, 3>>);
+            static_assert(r.size() == 3);
+
+            // No uint8_t wraparound, caller decides how to narrow
+            REQUIRE(r[0] == 255);
+            REQUIRE(r[1] == 510);
+            REQUIRE(r[2] == 765);
+        }
+    }
+    SECTION("scalar")
+    {
+        SECTION("1d")
+        {
+            dsp::matrix<int, 3> v{ 2, 4, 6 };
+
+            REQUIRE(&(v += 1) == &v);
+            REQUIRE(v[0] == 3);
+            REQUIRE(v[2] == 7);
+
+            v -= 3;
+            REQUIRE(v[0] == 0);
+            REQUIRE(v[1] == 2);
+
+            v *= 5;
+            REQUIRE(v[1] == 10);
+            REQUIRE(v[2] == 20);
+
+            v /= 2;
+            REQUIRE(v[0] == 0);
+            REQUIRE(v[1] == 5);
+            REQUIRE(v[2] == 10);
+        }
+        SECTION("2d")
+        {
+            dsp::matrix<int, 2, 3> m{{ { 1, 2, 3 }, { 4, 5, 6 } }};
+
+            REQUIRE(&(m *= 2) == &m);
+            REQUIRE(m[0][0] == 2);
+            REQUIRE(m[1][2] == 12);
+
+            m += 1;
+            REQUIRE(m[0][1] == 5);
+            REQUIRE(m[1][0] == 9);
+
+            m -= 1;
+            m /= 2;
+            REQUIRE(m[0][0] == 1);
+            REQUIRE(m[1][2] == 6);
+
+            dsp::matrix<int, 2, 2> m2{{ { 8, 4 }, { 2, 6 } }};
+            m2 /= 2;
+            m2 -= 1;
+
+            REQUIRE(m2[0][0] == 3);
+            REQUIRE(m2[0][1] == 1);
+            REQUIRE(m2[1][0] == 0);
+            REQUIRE(m2[1][1] == 2);
+        }
+        SECTION("constexpr")
+        {
+            constexpr auto v = []
+            {
+                dsp::matrix<int, 2> v{ 1, 2 };
+                v *= 3;
+                v += 1;
+                return v;
+            }();
+
+            static_assert(v[0] == 4);
+            static_assert(v[1] == 7);
+
+            // 2D scalar ops are not constexpr, see flat walk comment
+        }
+        SECTION("uint8_t wrap")
+        {
+            // Documents current behavior, see DEBT on wrap vs clamp
+            dsp::matrix<uint8_t, 2> v{ 200, 100 };
+            v *= 2;
+
+            REQUIRE(v[0] == 144);
+            REQUIRE(v[1] == 200);
+
+            dsp::matrix<uint8_t, 2, 2> m{{ { 0, 10 }, { 250, 255 } }};
+            m -= 1;
+
+            REQUIRE(m[0][0] == 255);
+            REQUIRE(m[0][1] == 9);
+
+            m += 10;
+
+            REQUIRE(m[1][0] == 3);
+            REQUIRE(m[1][1] == 8);
+        }
+        SECTION("2d flat walk")
+        {
+            scalar_flat_walk<float, 2, 3>(1.5f);
+            scalar_flat_walk<float, 3, 3>(-2.0f);
+            scalar_flat_walk<float, 4, 4>(0.25f);
+            scalar_flat_walk<float, 3, 5>(3.0f);
+
+            scalar_flat_walk<int32_t, 2, 3>(3);
+            scalar_flat_walk<int32_t, 3, 3>(-7);
+            scalar_flat_walk<int32_t, 4, 4>(5);
+            scalar_flat_walk<int32_t, 3, 5>(2);
+
+            // Includes wrap, see DEBT on wrap vs clamp
+            scalar_flat_walk<uint8_t, 2, 3>(3);
+            scalar_flat_walk<uint8_t, 3, 3>(7);
+            scalar_flat_walk<uint8_t, 4, 4>(20);
+            scalar_flat_walk<uint8_t, 3, 5>(2);
+        }
+        SECTION("aliased scalar")
+        {
+            // Scalar is taken by value, so using an element of the matrix itself
+            // applies the original value to every element
+            dsp::matrix<int, 3> v{ 3, 4, 5 };
+            v *= v[0];
+
+            REQUIRE(v[0] == 9);
+            REQUIRE(v[1] == 12);
+            REQUIRE(v[2] == 15);
+
+            v += v[0];
+
+            REQUIRE(v[0] == 18);
+            REQUIRE(v[1] == 21);
+            REQUIRE(v[2] == 24);
+
+            dsp::matrix<int, 2, 2> m{{ { 2, 3 }, { 4, 5 } }};
+            m *= m[0][0];
+
+            REQUIRE(m[0][0] == 4);
+            REQUIRE(m[0][1] == 6);
+            REQUIRE(m[1][0] == 8);
+            REQUIRE(m[1][1] == 10);
+
+            m += m[0][0];
+
+            REQUIRE(m[0][0] == 8);
+            REQUIRE(m[0][1] == 10);
+            REQUIRE(m[1][0] == 12);
+            REQUIRE(m[1][1] == 14);
+        }
+    }
+}
