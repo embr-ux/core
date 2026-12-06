@@ -2,7 +2,8 @@
 
 namespace embr::ux::scheduler {
 
-/// Tag base every poller inherits.  A poller supplies
+/// Base every poller inherits, supplying do-nothing consume and last_run.
+/// A poller supplies
 /// 'void poll(time_point now)', see concepts.h for the full contract
 struct poller_base;
 
