@@ -14,6 +14,10 @@
 //                'void ran(time_type now)' after poll has run
 //
 // The poller helpers (periodic, one_shot, opportunistic) supply all but 'poll'
+//
+//  Timer:        what context runs on
+//                'time_type now() const'
+//                'void arm(time_type next)'  zero disarms
 
 #if __cpp_concepts
 #include <concepts>
@@ -32,6 +36,13 @@ concept Schedulable = Poller<T> && requires(T& p, const T& cp, time_type now)
     { cp.next() } -> std::convertible_to<time_type>;
     { p.due(now) } -> std::convertible_to<bool>;
     p.ran(now);
+};
+
+template <class T>
+concept Timer = requires(T& t, const T& ct, time_type next)
+{
+    { ct.now() } -> std::convertible_to<time_type>;
+    t.arm(next);
 };
 
 }}

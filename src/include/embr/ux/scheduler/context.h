@@ -4,6 +4,8 @@
 #include "fwd.h"
 #include "poller.h"
 
+#include <utility>
+
 namespace embr::ux::scheduler {
 
 namespace detail {
@@ -24,24 +26,30 @@ constexpr time_type min_nonzero(time_type a, time_type b)
 ///     ctx.poll(b);
 ///     ctx.end();
 ///
-/// The platform supplies timing through Derived:
-///  - 'time_type now()'
-///  - 'void arm(time_type next)'
-template <class Derived>
+/// @tparam Timer supplies timing, see concepts.h
+template <ESTD_CPP_CONCEPT(concepts::Timer) Timer>
 class context
 {
+    Timer timer_;
     time_type now_{};
     time_type next_{};
 
-    constexpr Derived& derived() { return static_cast<Derived&>(*this); }
-
 public:
+    /// @param args handed to the Timer constructor
+    template <class... Args>
+    constexpr explicit context(Args&&... args) :
+        timer_(std::forward<Args>(args)...)
+    {}
+
+    Timer& timer() { return timer_; }
+    constexpr const Timer& timer() const { return timer_; }
+
     /// Opens a pass: stamps the time every poller in it will see, and
     /// forgets the previous election
     /// @return the stamped time
     time_type begin()
     {
-        now_ = derived().now();
+        now_ = timer_.now();
         next_ = time_type();
 
         return now_;
@@ -63,13 +71,13 @@ public:
     /// zero if all are asleep
     constexpr time_type next() const { return next_; }
 
-    /// Closes a pass: arms for the elected timestamp
+    /// Closes a pass: arms the timer for the elected timestamp
     // TODO: Fine vs coarse granularity diverges here.  Fine elects the exact
     // next timestamp and the timer is armed for precisely that.  Coarse would
     // be tick based, with no hardware timer capture.  A fine event arriving
     // after a coarse wake must still be respected, so election has to stay
     // correct against fine timestamps either way
-    void end() { derived().arm(next_); }
+    void end() { timer_.arm(next_); }
 };
 
 }

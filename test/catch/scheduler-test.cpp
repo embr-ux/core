@@ -18,9 +18,8 @@ constexpr time_type us(std::int64_t count)
 // Single threaded, simulated clock.  wait() jumps the clock to whatever was
 // last armed, so each pass is fully deterministic.  When nothing is armed the
 // clock stays put, which stands in for a spurious or notify wake
-class sim_context : public context<sim_context>
+struct sim_timer
 {
-public:
     time_type clock = us(1);
     time_type armed{};
     std::vector<time_type> arms;
@@ -108,7 +107,8 @@ TEST_CASE("scheduler")
     test_one_shot s;
     test_opportunistic o;
 
-    sim_context ctx;
+    context<sim_timer> ctx;
+    sim_timer& timer = ctx.timer();
 
     // The caller's loop body: caller owns the pollers and feeds them one at a time
     const std::function<void()> pass = [&]()
@@ -138,7 +138,7 @@ TEST_CASE("scheduler")
         ctx.poll(s);
         REQUIRE(ctx.next() == us(2500));
 
-        ctx.clock = us(5);
+        timer.clock = us(5);
         REQUIRE(ctx.begin() == us(5));
         REQUIRE(ctx.next() == time_type());
     }
@@ -155,7 +155,7 @@ TEST_CASE("scheduler")
         // Smallest wins whatever order they are fed in, opportunistic's zero
         // never does
         s.schedule(us(2500));
-        p.start(ctx.now());
+        p.start(timer.now());
         REQUIRE(p.next() == us(1001));
 
         ctx.begin();
@@ -178,20 +178,20 @@ TEST_CASE("scheduler")
     SECTION("end arms the election")
     {
         s.schedule(us(2500));
-        p.start(ctx.now());
+        p.start(timer.now());
 
         pass();
-        REQUIRE(ctx.armed == us(1001));
+        REQUIRE(timer.armed == us(1001));
 
         // Not fed this pass, so not part of the election
         ctx.begin();
         ctx.poll(s);
         ctx.end();
-        REQUIRE(ctx.armed == us(2500));
+        REQUIRE(timer.armed == us(2500));
     }
     SECTION("loop")
     {
-        p.start(ctx.now());
+        p.start(timer.now());
         s.schedule(us(2500));
 
         // First pass runs without a wait, which arms for what is scheduled
@@ -199,7 +199,7 @@ TEST_CASE("scheduler")
 
         for(int i = 0; i < 5; ++i)
         {
-            ctx.wait();
+            timer.wait();
             pass();
         }
 
@@ -222,32 +222,32 @@ TEST_CASE("scheduler")
         }
         SECTION("arm sequence")
         {
-            REQUIRE(counts(ctx.arms) == ints{ 1001, 2001, 2500, 3001, 3200, 0 });
+            REQUIRE(counts(timer.arms) == ints{ 1001, 2001, 2500, 3001, 3200, 0 });
         }
         SECTION("spurious wake")
         {
             // Nothing armed, so only opportunistic runs, measuring the gap
-            ctx.clock += duration_type(123);
-            ctx.wait();
+            timer.clock += duration_type(123);
+            timer.wait();
             pass();
 
             REQUIRE(p.runs.size() == 3);
             REQUIRE(s.runs.size() == 2);
             REQUIRE(o.gaps.back().count() == 123);
-            REQUIRE(ctx.armed == time_type());
+            REQUIRE(timer.armed == time_type());
         }
         SECTION("cancel")
         {
-            s.schedule(ctx.now() + duration_type(500));
+            s.schedule(timer.now() + duration_type(500));
             s.cancel();
 
-            ctx.clock += duration_type(1000);
-            ctx.wait();
+            timer.clock += duration_type(1000);
+            timer.wait();
             pass();
 
             REQUIRE(s.runs.size() == 2);
             REQUIRE(o.gaps.back().count() == 1000);
-            REQUIRE(ctx.armed == time_type());
+            REQUIRE(timer.armed == time_type());
         }
     }
 }

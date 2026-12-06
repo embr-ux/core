@@ -1,26 +1,29 @@
 #pragma once
 
 #include <embr/ux/scheduler/freertos.h>
+#include <embr/ux/scheduler/fwd.h>
 
 #include <embr/platform/esp-idf/gptimer.h>
 
 namespace embr::ux::scheduler::gptimer {
 
-/// Fine granularity timing on an esp-idf gptimer: the timer alarm fires an
-/// ISR which notifies the task running the loop.  Timestamps are microseconds,
-/// matching the 1 MHz timer ticks
-/// @tparam Derived supplies 'void run()', the loop which feeds the pollers
-template <class Derived>
-class context : public freertos::context<Derived>
+/// Fine granularity Timer on an esp-idf gptimer: the alarm fires an ISR which
+/// wakes the loop through 'notifier'.  Timestamps are microseconds, matching
+/// the 1 MHz timer ticks
+class timer
 {
-    esp_idf::gptimer timer_{};
+    esp_idf::gptimer gptimer_{};
+    freertos::notifier& notifier_;
 
     static bool on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t*, void* user_ctx)
     {
-        return static_cast<context*>(user_ctx)->notify_from_isr();
+        return static_cast<timer*>(user_ctx)->notifier_.notify_from_isr();
     }
 
 public:
+    /// @param notifier wakes the loop, must outlive us
+    explicit timer(freertos::notifier& notifier) : notifier_(notifier) {}
+
     static constexpr std::uint32_t resolution_hz = 1000000;
     static_assert(timer_clock::period::num == 1 &&
         timer_clock::period::den == resolution_hz,
@@ -35,31 +38,31 @@ public:
         config.direction = GPTIMER_COUNT_UP;
         config.resolution_hz = resolution_hz;
 
-        esp_err_t ret = timer_.init(&config);
+        esp_err_t ret = gptimer_.init(&config);
         if(ret != ESP_OK) return ret;
 
         gptimer_event_callbacks_t cbs{};
 
         cbs.on_alarm = on_alarm;
 
-        ret = timer_.register_event_callbacks(&cbs, this);
+        ret = gptimer_.register_event_callbacks(&cbs, this);
         if(ret != ESP_OK) return ret;
 
-        ret = timer_.enable();
+        ret = gptimer_.enable();
         if(ret != ESP_OK) return ret;
 
         // Time zero is off-limits, so start counting from 1
-        ret = timer_.set_raw_count(1);
+        ret = gptimer_.set_raw_count(1);
         if(ret != ESP_OK) return ret;
 
-        return timer_.start();
+        return gptimer_.start();
     }
 
     time_type now() const
     {
         uint64_t count = 0;
 
-        timer_.get_raw_count(&count);
+        gptimer_.get_raw_count(&count);
         return time_type(duration_type(static_cast<std::int64_t>(count)));
     }
 
@@ -70,26 +73,26 @@ public:
         // yet wired up
         if(next == time_type())
         {
-            ESP_ERROR_CHECK(timer_.set_alarm_action(nullptr));
+            ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
             return;
         }
 
         // An alarm count already passed never fires, so wake right away instead
         if(next <= now())
         {
-            this->notify();
+            notifier_.notify();
             return;
         }
 
         gptimer_alarm_config_t config{};
 
         config.alarm_count = static_cast<std::uint64_t>(next.time_since_epoch().count());
-        ESP_ERROR_CHECK(timer_.set_alarm_action(&config));
+        ESP_ERROR_CHECK(gptimer_.set_alarm_action(&config));
 
         // The count may have passed 'next' while the alarm was being armed.
         // Notifying again is harmless if the alarm did fire, the loop just
         // gets one wake
-        if(next <= now()) this->notify();
+        if(next <= now()) notifier_.notify();
     }
 };
 

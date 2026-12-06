@@ -1,28 +1,24 @@
 #pragma once
 
-#include "context.h"
-
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 namespace embr::ux::scheduler::freertos {
 
-/// Sleeps and wakes through FreeRTOS task notifications.  Supplies everything
-/// but timing: Derived still needs 'time_type now()' and
-/// 'void arm(time_type next)', typically from a hardware timer whose alarm
-/// calls notify_from_isr()
-/// @tparam Derived supplies 'void run()', the loop which feeds the pollers
-template <class Derived>
-class context : public scheduler::context<Derived>
+/// Sleeps and wakes one task through FreeRTOS task notifications.  The loop
+/// task sleeps in wait(), anyone else, a timer ISR included, wakes it
+class notifier
 {
     TaskHandle_t task_ = nullptr;
+    TaskFunction_t run_ = nullptr;
+    void* arg_ = nullptr;
 
     static void bootstrap(void* arg)
     {
-        Derived* derived = static_cast<Derived*>(arg);
+        notifier* n = static_cast<notifier*>(arg);
 
-        derived->attach();
-        derived->run();
+        n->attach();
+        n->run_(n->arg_);
     }
 
 public:
@@ -56,15 +52,17 @@ public:
     }
 
     /// Creates the one tiny bootstrap task, whose only job is to bind itself
-    /// via attach() and call Derived::run().  Any other task creation and
-    /// lifecycle is up to the caller
+    /// via attach() and call 'run(arg)', the caller's loop.  Any other task
+    /// creation and lifecycle is up to the caller
     /// @param stack_depth in bytes
     /// @return pdPASS on success
-    BaseType_t start(const char* name, uint32_t stack_depth, UBaseType_t priority,
-        TaskHandle_t* handle = nullptr)
+    BaseType_t start(TaskFunction_t run, void* arg, const char* name,
+        uint32_t stack_depth, UBaseType_t priority, TaskHandle_t* handle = nullptr)
     {
-        return xTaskCreate(bootstrap, name, stack_depth, static_cast<Derived*>(this),
-            priority, handle);
+        run_ = run;
+        arg_ = arg;
+
+        return xTaskCreate(bootstrap, name, stack_depth, this, priority, handle);
     }
 };
 
