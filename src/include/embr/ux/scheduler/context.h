@@ -22,10 +22,10 @@ constexpr TimePoint min_nonzero(TimePoint a, TimePoint b)
 /// Elects when to wake next across pollers.  The caller owns every poller and
 /// the loop, and feeds the pollers in one at a time.  One pass looks like:
 ///
-///     ctx.begin();
+///     ctx.start();
 ///     ctx.poll(a);
 ///     ctx.poll(b);
-///     wake_at(ctx.end());
+///     wake_at(ctx.elected());
 ///
 /// Sleeping, waking and arming are the caller's business: context only
 /// reads the Clock and elects.
@@ -46,7 +46,7 @@ public:
     /// Opens a pass: stamps the time every poller in it will see, and
     /// forgets the previous election
     /// @return the stamped time
-    time_point begin()
+    time_point start()
     {
         now_ = Clock::now();
         next_ = time_point();
@@ -56,9 +56,9 @@ public:
 
     /// Gives 'p' its chance to run via wake() (helpers decide whether they
     /// are due and take the slot off their schedule, opportunistic ones stamp
-    /// their own last run), then
-    /// folds its next timestamp into the election.  Folding comes after the
-    /// run so a poller which reschedules itself is seen
+    /// their own last run), then folds its next timestamp into the election.
+    /// Folding comes after the run so a poller which reschedules itself is
+    /// seen
     template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
     void poll(P& p)
     {
@@ -70,15 +70,15 @@ public:
         next_ = detail::min_nonzero(next_, p.next());
     }
 
-    /// Closes a pass
+    /// Read only, so ask as often as needed
     /// @return the earliest nonzero next timestamp among the pollers fed
-    /// since begin(), or zero if all are asleep
+    /// since start(), or zero if all are asleep
     // TODO: Fine vs coarse granularity diverges here.  Fine elects the exact
     // next timestamp and the timer is armed for precisely that.  Coarse would
     // be tick based, with no hardware timer capture.  A fine event arriving
     // after a coarse wake must still be respected, so election has to stay
     // correct against fine timestamps either way
-    constexpr time_point end() const { return next_; }
+    constexpr time_point elected() const { return next_; }
 };
 
 }

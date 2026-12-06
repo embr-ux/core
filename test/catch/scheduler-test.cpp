@@ -136,11 +136,11 @@ TEST_CASE("scheduler")
     // The caller's loop body: caller owns the pollers and feeds them one at a time
     const std::function<void()> pass = [&]()
     {
-        ctx.begin();
+        ctx.start();
         ctx.poll(p);
         ctx.poll(s);
         ctx.poll(o);
-        elected.push_back(ctx.end());
+        elected.push_back(ctx.elected());
     };
 
     SECTION("clock")
@@ -196,9 +196,9 @@ TEST_CASE("scheduler")
         wake(b, us(600));
         REQUIRE(b.polls == 2);
 
-        ctx.begin();
+        ctx.start();
         ctx.poll(b);
-        REQUIRE(ctx.end() == us(500));
+        REQUIRE(ctx.elected() == us(500));
     }
     SECTION("one-shot reschedule from poll survives")
     {
@@ -209,29 +209,29 @@ TEST_CASE("scheduler")
         REQUIRE(counts(s.runs) == ints{ 2500 });
         REQUIRE(s.next() == us(3200));
     }
-    SECTION("begin")
+    SECTION("start")
     {
-        REQUIRE(ctx.begin() == us(1));
-        REQUIRE(ctx.end() == time_point());
+        REQUIRE(ctx.start() == us(1));
+        REQUIRE(ctx.elected() == time_point());
 
         // Forgets the previous election
         s.schedule(us(2500));
         ctx.poll(s);
-        REQUIRE(ctx.end() == us(2500));
+        REQUIRE(ctx.elected() == us(2500));
 
         sim_clock::current = us(5);
-        REQUIRE(ctx.begin() == us(5));
-        REQUIRE(ctx.end() == time_point());
+        REQUIRE(ctx.start() == us(5));
+        REQUIRE(ctx.elected() == time_point());
     }
     SECTION("election")
     {
-        ctx.begin();
+        ctx.start();
 
         // All asleep
         ctx.poll(p);
         ctx.poll(s);
         ctx.poll(o);
-        REQUIRE(ctx.end() == time_point());
+        REQUIRE(ctx.elected() == time_point());
 
         // Smallest wins whatever order they are fed in, opportunistic's zero
         // never does
@@ -239,24 +239,24 @@ TEST_CASE("scheduler")
         p.start(sim_clock::now());
         REQUIRE(p.next() == us(1001));
 
-        ctx.begin();
+        ctx.start();
         ctx.poll(s);
         ctx.poll(o);
         ctx.poll(p);
-        REQUIRE(ctx.end() == us(1001));
+        REQUIRE(ctx.elected() == us(1001));
 
         p.stop();
-        ctx.begin();
+        ctx.start();
         ctx.poll(p);
         ctx.poll(s);
-        REQUIRE(ctx.end() == us(2500));
+        REQUIRE(ctx.elected() == us(2500));
 
         s.cancel();
-        ctx.begin();
+        ctx.start();
         ctx.poll(s);
-        REQUIRE(ctx.end() == time_point());
+        REQUIRE(ctx.elected() == time_point());
     }
-    SECTION("end is the election")
+    SECTION("elected")
     {
         s.schedule(us(2500));
         p.start(sim_clock::now());
@@ -265,9 +265,9 @@ TEST_CASE("scheduler")
         REQUIRE(elected.back() == us(1001));
 
         // Not fed this pass, so not part of the election
-        ctx.begin();
+        ctx.start();
         ctx.poll(s);
-        REQUIRE(ctx.end() == us(2500));
+        REQUIRE(ctx.elected() == us(2500));
     }
     SECTION("loop")
     {

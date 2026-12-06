@@ -23,7 +23,7 @@ class opportunistic;
 enum class granularity
 {
     fine,   ///< Hardware timer alarm armed for the exact next timestamp
-    coarse  ///< Unused for now.  Reserved, see divergence note in context::end
+    coarse  ///< Unused for now.  Reserved, see divergence note in context::elected
 };
 
 }

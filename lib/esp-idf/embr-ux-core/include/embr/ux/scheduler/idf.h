@@ -13,9 +13,9 @@ namespace embr::ux::scheduler::idf {
 /// Fine granularity: the alarm fires an ISR which notifies the task running
 /// the loop through the notifier.  The loop looks like:
 ///
-///     ctx.begin();
+///     ctx.start();
 ///     ctx.poll(a);
-///     ctx.arm(ctx.end());
+///     ctx.arm(ctx.elected());
 ///     ctx.notifier().wait();
 class context : public scheduler::context<estd::chrono::esp_clock>
 {
@@ -64,7 +64,7 @@ public:
 
     /// Wakes the loop at 'next', or disarms when zero.  Past due wakes it
     /// right away
-    /// @param next esp_timer time, typically from end()
+    /// @param next esp_timer time, typically from elected()
     void arm(time_point next)
     {
         // NOTE: Only fine granularity is wired here.  A coarse branch is not
