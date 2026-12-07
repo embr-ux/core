@@ -3,8 +3,12 @@
 #include "fwd.h"
 
 #include <estd/chrono.h>
+#include <estd/cstdint.h>
 #include <estd/functional.h>
 #include <estd/internal/priority_queue.h>
+
+#include <cassert>
+#include <utility>
 
 
 namespace embr::ux::sequencer {
@@ -40,11 +44,13 @@ public:
     {
         static constexpr unsigned sz = 32;
 
-        uint8_t raw[sz];
+        alignas(model_type) uint8_t raw[sz];
         time_point due;
 
         model_type* model() { return reinterpret_cast<model_type*>(raw); }
 
+        // move_to move constructs into raw and leaves move_from's model alive
+        // (moved from), so each value always holds exactly one model to destroy
         value(const value&) = delete;
         value(value&& move_from) :
             due{move_from.due}
@@ -54,9 +60,17 @@ public:
 
         value& operator=(value&& move_from)
         {
+            if(this == &move_from)  return *this;
+
+            model()->destroy();
             due = move_from.due;
             move_from.model()->move_to(raw, sz);
             return *this;
+        }
+
+        ~value()
+        {
+            model()->destroy();
         }
 
         template <class F>
@@ -148,7 +162,7 @@ namespace estd {
 // Finally, ADL hungrily grabs stock estd::swap it seems if we feed this any kind of
 // template parameter, interrupting any queue<Context> trickery
 template <>
-void swap(
+inline void swap(
     embr::ux::sequencer::queue::value& lhs,
     embr::ux::sequencer::queue::value& rhs)
 {

@@ -50,3 +50,56 @@ TEST_CASE("sequencer")
 
     //REQUIRE(q.empty());
 }
+
+namespace {
+
+// Counts live copies, so moved from ones count until destroyed too
+struct counted
+{
+    static int alive;
+    int* calls;
+
+    explicit counted(int* c) : calls{c}          { ++alive; }
+    counted(const counted& copy_from) : calls{copy_from.calls}  { ++alive; }
+    counted(counted&& move_from) : calls{move_from.calls}       { ++alive; }
+    ~counted()                                  { --alive; }
+
+    void operator()(embr::ux::sequencer::context* ctx)
+    {
+        // Requeue once, 10ms later
+        if(++*calls == 1)   ctx->due += estd::chrono::milliseconds(10);
+    }
+};
+
+int counted::alive = 0;
+
+}
+
+TEST_CASE("sequencer: destruction")
+{
+    using ms = estd::chrono::milliseconds;
+
+    int calls = 0;
+    sequencer::queue q;
+
+    q.emplace(ms(10), counted(&calls));
+    q.emplace(ms(30), counted(&calls));
+
+    REQUIRE(counted::alive == 2);
+
+    q.poll_one(ms(10));     // Requeued at 20ms
+
+    REQUIRE(calls == 1);
+    REQUIRE(counted::alive == 2);
+
+    q.poll_one(ms(20));     // Done, popped
+
+    REQUIRE(calls == 2);
+    REQUIRE(counted::alive == 1);
+
+    q.poll_one(ms(30));
+
+    REQUIRE(calls == 3);
+    REQUIRE(counted::alive == 0);
+    REQUIRE(q.empty());
+}
