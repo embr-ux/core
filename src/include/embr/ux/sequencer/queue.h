@@ -17,12 +17,13 @@ class queue
 {
     using function_type = function<void()>;
     using model_type = typename function_type::model_base;
-    // 100uS granularity = ~111h.  Plan to have a roaming starter point too, not
-    // so much to avoid rollovers as to keep 'value' small, but rollover benefit
-    // is welcome.    
-    using time_point = estd::chrono::duration<uint32_t, estd::ratio<1, 10000>>;
 
 public:
+    // 100uS granularity = ~111h.  Plan to have a roaming starter point too, not
+    // so much to avoid rollovers as to keep 'value' small, but rollover benefit
+    // is welcome.
+    using time_point = estd::chrono::duration<uint32_t, estd::ratio<1, 10000>>;
+
     struct value
     {
         static constexpr unsigned sz = 32;
@@ -72,14 +73,14 @@ public:
 public:
 
     template <class F>
-    bool emplace(F&& f)
+    bool emplace(time_point due, F&& f)
     {
         static constexpr unsigned model_size = sizeof(function_type::model<F>);
 
         // 06DEC26 MB DEBT: Do a redirect to embr::mem function at this point
         static_assert(model_size <= value::sz);
 
-        queue_.emplace(estd::in_place_t{}, time_point{}, std::forward<F>(f));
+        queue_.emplace(estd::in_place_t{}, due, std::forward<F>(f));
         return true;
     }
 
