@@ -6,4 +6,5 @@ set(SOURCE_FILES
     dsp-test.cpp
     scheduler-test.cpp
     sequencer-test.cpp
+    animator-test.cpp
 )
