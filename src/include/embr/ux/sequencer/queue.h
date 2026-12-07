@@ -24,11 +24,15 @@ struct context
 };
 
 
+
 class queue
 {
     using function_type = function<void(context*)>;
     using model_type = typename function_type::model_base;
     using time_point = typename context::time_point;
+
+    // For eventual mitigation of rollovers, unused
+    using offset_type = estd::chrono::duration<uint16_t, estd::ratio<3600>>;
 
 public:
 
@@ -99,7 +103,7 @@ public:
 
     value& top() { return queue_.top(); }
 
-    void poll_one(time_point now)
+    void poll_one(time_point now, context* ctx)
     {
         if(empty()) return;
 
@@ -107,23 +111,29 @@ public:
 
         if(now >= top.due)
         {
-            context ctx{top.due};
-            top.model()->operator()(&ctx);
-            bool requeue = ctx.due != top.due;
+            ctx->due = top.due;
+            top.model()->operator()(ctx);
+            bool requeue = ctx->due != top.due;
             if(requeue)
             {
-                assert(ctx.due > top.due);  // No reverse time travel 4u
+                assert(ctx->due > top.due);  // No reverse time travel 4u
 
                 // 06DEC26 MB DEBT: There is a magic way to rewrite top.due in-place and
                 // force a push that way.  For now we'll be crude and just copy and repush
                 value temp = std::move(top);
-                temp.due = ctx.due;
+                temp.due = ctx->due;
                 queue_.pop();
                 queue_.push(std::move(temp));
             }
             else
                 queue_.pop();
         }
+    }
+
+    void poll_one(time_point now)
+    {
+        context ctx;
+        poll_one(now, &ctx);
     }
 };
 
@@ -132,7 +142,11 @@ public:
 namespace estd {
 
 // 06DEC26 MB DEBT: Swapping like this really a bummer.  Unsure if we can
-// really optimize this.  We will see.
+// really optimize this.  We will see.  Also:
+// https://github.com/malachi-iot/estdlib/issues/176 would implement this as standard
+// behavior, and should be that way.  My estd::swap predates c++11 compliance I think
+// Finally, ADL hungrily grabs stock estd::swap it seems if we feed this any kind of
+// template parameter, interrupting any queue<Context> trickery
 template <>
 void swap(
     embr::ux::sequencer::queue::value& lhs,
