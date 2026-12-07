@@ -13,16 +13,24 @@ template <class S>
 using function = estd::detail::v2::function<S, estd::detail::impl::function_virtual>;
 
 
-class queue
+struct context
 {
-    using function_type = function<void()>;
-    using model_type = typename function_type::model_base;
-
-public:
     // 100uS granularity = ~111h.  Plan to have a roaming starter point too, not
     // so much to avoid rollovers as to keep 'value' small, but rollover benefit
     // is welcome.
     using time_point = estd::chrono::duration<uint32_t, estd::ratio<1, 10000>>;
+
+    time_point due;
+};
+
+
+class queue
+{
+    using function_type = function<void(context*)>;
+    using model_type = typename function_type::model_base;
+    using time_point = typename context::time_point;
+
+public:
 
     struct value
     {
@@ -56,7 +64,7 @@ public:
 
         constexpr bool operator<(const value& compare_to) const
         {
-            return due < compare_to.due;
+            return due > compare_to.due;
         }
 
         /*
@@ -67,6 +75,9 @@ public:
 
         }   */
     };
+
+    using pointer = value*;
+    using reference = value&;
 
     estd::layer1::priority_queue<value, 10> queue_;
 
@@ -87,6 +98,33 @@ public:
     constexpr bool empty() const { return queue_.empty(); }
 
     value& top() { return queue_.top(); }
+
+    void poll_one(time_point now)
+    {
+        if(empty()) return;
+
+        reference top = queue_.top();
+
+        if(now >= top.due)
+        {
+            context ctx{top.due};
+            top.model()->operator()(&ctx);
+            bool requeue = ctx.due != top.due;
+            if(requeue)
+            {
+                assert(ctx.due > top.due);  // No reverse time travel 4u
+
+                // 06DEC26 MB DEBT: There is a magic way to rewrite top.due in-place and
+                // force a push that way.  For now we'll be crude and just copy and repush
+                value temp = std::move(top);
+                temp.due = ctx.due;
+                queue_.pop();
+                queue_.push(std::move(temp));
+            }
+            else
+                queue_.pop();
+        }
+    }
 };
 
 }
