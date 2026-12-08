@@ -1,0 +1,3 @@
+# IDF reads Kconfig only from a component's root.  When core is consumed
+# whole (e.g. via git), the root is this folder, so pull in the real one
+rsource "lib/esp-idf/embr-ux-core/Kconfig"
