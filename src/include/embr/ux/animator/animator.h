@@ -19,7 +19,7 @@ private:
 protected:
     constexpr animator(duration duration,
         easing_fn easing = &easing::linear<Scalar>,
-        loop_mode mode = loop_mode::once) :
+        loop_modes mode = loop_modes::once) :
         animator_base(duration, mode),
         easing_(easing)
     {}
@@ -54,7 +54,7 @@ public:
 
         switch(mode())
         {
-            case loop_mode::once:
+            case loop_modes::once:
                 if(position >= length_count)
                 {
                     position = length_count;
@@ -62,11 +62,11 @@ public:
                 }
                 break;
 
-            case loop_mode::repeat:
+            case loop_modes::repeat:
                 position %= length_count;
                 break;
 
-            case loop_mode::ping_pong:
+            case loop_modes::ping_pong:
                 position %= length_count * 2;
                 if(position > length_count)     position = length_count * 2 - position;
                 break;

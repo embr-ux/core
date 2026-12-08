@@ -19,7 +19,7 @@ using duration = estd::chrono::duration<int64_t, estd::micro>;
 using time_point = estd::chrono::time_point<detail::clock, duration>;
 
 /// What happens once an animation reaches its end
-enum class loop_mode
+enum class loop_modes
 {
     once,       ///< Runs once, lands on the end and stops
     repeat,     ///< Starts over from the beginning

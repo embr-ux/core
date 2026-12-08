@@ -44,7 +44,7 @@ struct recorder : animator<Scalar>
     Scalar value;
 
     recorder(duration length, typename animator<Scalar>::easing_fn easing,
-        loop_mode mode = loop_mode::once, Scalar from = Scalar(0), Scalar to = Scalar(1)) :
+        loop_modes mode = loop_modes::once, Scalar from = Scalar(0), Scalar to = Scalar(1)) :
         animator<Scalar>(length, easing, mode),
         from(from),
         to(to),
@@ -115,7 +115,7 @@ TEST_CASE("animator easing")
 
 TEST_CASE("animator once")
 {
-    recorder<> a(ms(1000), &easing::linear<float>, loop_mode::once, 100.0f, 300.0f);
+    recorder<> a(ms(1000), &easing::linear<float>, loop_modes::once, 100.0f, 300.0f);
 
     REQUIRE(!a.running());
 
@@ -168,7 +168,7 @@ TEST_CASE("animator ease in out once")
 
 TEST_CASE("animator repeat")
 {
-    recorder<> a(ms(100), &easing::linear<float>, loop_mode::repeat);
+    recorder<> a(ms(100), &easing::linear<float>, loop_modes::repeat);
 
     a.start(at_ms(0));
     a.step(at_ms(50));
@@ -188,7 +188,7 @@ TEST_CASE("animator repeat")
 
 TEST_CASE("animator ping pong")
 {
-    recorder<> a(ms(100), &easing::linear<float>, loop_mode::ping_pong);
+    recorder<> a(ms(100), &easing::linear<float>, loop_modes::ping_pong);
 
     a.start(at_ms(0));
 

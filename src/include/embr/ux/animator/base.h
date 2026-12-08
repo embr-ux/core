@@ -13,12 +13,12 @@ class animator_base
 {
     time_point start_{};
     duration duration_;
-    loop_mode mode_;
+    loop_modes mode_;
     bool running_ = false;
 
 protected:
     /// @param duration time for one pass from start to end.  Must not be zero
-    animator_base(duration duration, loop_mode mode = loop_mode::once) :
+    animator_base(duration duration, loop_modes mode = loop_modes::once) :
         duration_(duration),
         mode_(mode)
     {
@@ -50,7 +50,7 @@ public:
 
     constexpr duration length() const { return duration_; }
 
-    constexpr loop_mode mode() const { return mode_; }
+    constexpr loop_modes mode() const { return mode_; }
 
     /// Advances the animation to 'now'
     virtual void step(time_point now) = 0;
