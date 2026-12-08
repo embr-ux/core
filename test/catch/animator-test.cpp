@@ -13,7 +13,7 @@ using embr::ux::scheduler::opportunistic;
 using embr::ux::scheduler::context;
 
 // Same simulated clock idea as scheduler-test: static now() reads a settable
-// static.  Microseconds, like animator::duration
+// static.  Microseconds, like animator::time_point
 struct sim_clock
 {
     using duration = estd::chrono::duration<int64_t, estd::micro>;
@@ -31,7 +31,7 @@ struct sim_clock
 // Scheduler time to animator time, both microseconds since their epoch
 time_point to_animator(sim_clock::time_point now)
 {
-    return time_point(duration(now.time_since_epoch()));
+    return time_point(time_point::duration(now.time_since_epoch()));
 }
 
 // Records every eased progress it is handed, and lerps it onto a value
@@ -72,14 +72,14 @@ struct animator_driver : opportunistic<sim_clock>
     }
 };
 
-constexpr duration ms(int64_t count)
+constexpr duration ms(uint16_t count)
 {
-    return duration(count * 1000);
+    return duration(count);
 }
 
 time_point at_ms(int64_t count)
 {
-    return time_point(ms(count));
+    return time_point(time_point::duration(count * 1000));
 }
 
 bool near(float a, float b)

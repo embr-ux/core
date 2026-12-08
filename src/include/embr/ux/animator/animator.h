@@ -43,10 +43,11 @@ public:
     {
         if(!running())  return;
 
-        const duration one_pass = length();
-        duration elapsed = now - started();
+        const time_point::duration one_pass = length();
+        time_point::duration elapsed = now - started();
 
-        if(elapsed < duration::zero())  elapsed = duration::zero();
+        if(elapsed < time_point::duration::zero())
+            elapsed = time_point::duration::zero();
 
         const int64_t length_count = one_pass.count();
         int64_t position = elapsed.count();
