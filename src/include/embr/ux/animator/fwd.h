@@ -4,22 +4,19 @@
 
 namespace embr::ux::animator {
 
-/// Microsecond clock the animator tells time by.  Deliberately not tied to
-/// any scheduler Clock, so one list of animator_base works whichever Clock
-/// the loop runs on.  Convert a scheduler time_point with
-/// time_point(duration(now.time_since_epoch()))
-struct clock
-{
-    using rep = int64_t;
-    using period = estd::micro;
-    using duration = estd::chrono::duration<rep, period>;
-    using time_point = estd::chrono::time_point<clock, duration>;
+namespace detail {
 
-    static constexpr bool is_steady = true;
-};
+/// Tag only, so time_point has a Clock to name.  It has no now(): whoever
+/// drives the animators supplies the time, typically by converting its own
+/// clock with time_point(duration(now.time_since_epoch())).  This keeps
+/// animator_base independent of any scheduler Clock
+struct clock;
 
-using duration = clock::duration;
-using time_point = clock::time_point;
+}
+
+/// Microseconds, matching esp_clock and the scheduler's usual resolution
+using duration = estd::chrono::duration<int64_t, estd::micro>;
+using time_point = estd::chrono::time_point<detail::clock, duration>;
 
 /// What happens once an animation reaches its end
 enum class loop_mode

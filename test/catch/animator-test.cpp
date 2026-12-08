@@ -13,7 +13,7 @@ using embr::ux::scheduler::opportunistic;
 using embr::ux::scheduler::context;
 
 // Same simulated clock idea as scheduler-test: static now() reads a settable
-// static.  Microseconds, like animator::clock
+// static.  Microseconds, like animator::duration
 struct sim_clock
 {
     using duration = estd::chrono::duration<int64_t, estd::micro>;
