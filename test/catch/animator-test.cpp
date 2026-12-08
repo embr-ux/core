@@ -88,7 +88,7 @@ struct slider : periodic<sim_clock>
 
     slider() : periodic(sim_clock::duration(250000)) {}
 
-    void poll(sim_clock::time_point now)
+    void poll_one(sim_clock::time_point now)
     {
         const embr::ux::animator::time_point at = to_animator(now);
 
@@ -260,7 +260,7 @@ TEST_CASE("animator polled by its owning poller")
     // First poll lands 250 ms in
     sim_clock::current = sim_ms(251);
     ctx.start();
-    ctx.poll(s);
+    ctx.poll_one(s);
 
     REQUIRE(near(s.straight_x, 35.0f));
     REQUIRE(near(s.eased_x, 22.5f));
@@ -269,7 +269,7 @@ TEST_CASE("animator polled by its owning poller")
     // Then 1000 ms in, both land on the end and stop
     sim_clock::current = sim_ms(1001);
     ctx.start();
-    ctx.poll(s);
+    ctx.poll_one(s);
 
     REQUIRE(s.straight_x == 110.0f);
     REQUIRE(s.eased_x == 110.0f);

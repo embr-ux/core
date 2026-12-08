@@ -9,7 +9,7 @@ namespace embr::ux::animator {
 /// Timing and lifecycle shared by every animator, whatever its Scalar.
 /// Deliberately non-virtual, so it carries no vtable: start time, length,
 /// loop mode and state come to 8 bytes on 32-bit targets.  Not a poller
-/// either; whoever owns an animator polls it from its own poll(now)
+/// either; whoever owns an animator polls it from its own poll_one(now)
 class animator_base
 {
 protected:

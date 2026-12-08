@@ -33,7 +33,7 @@ void run()
 
     // Two periodics over real time, their runs landing together every 10 ms.
     // Scheduled times are exact: periods add up from start with no drift.
-    // Running exactly 'count' times shows stop() from poll sticks
+    // Running exactly 'count' times shows stop() from poll_one sticks
     printf("periodic:\n");
     {
         const time_point t0 = clock::now();
@@ -60,7 +60,7 @@ void run()
         else CHECK(reported == 0, "wait reported %d times with no prewake", reported);
     }
 
-    // One-shot which reschedules itself from poll
+    // One-shot which reschedules itself from poll_one
     printf("one-shot self reschedule:\n");
     {
         s.want = clock::now() + us(5000);
@@ -71,7 +71,7 @@ void run()
         delay_ms(30);
 
         CHECK(s.r.n == s.count, "one-shot ran %d of %d", s.r.n, s.count);
-        CHECK(s.not_cleared == 0, "one-shot next not cleared before poll");
+        CHECK(s.not_cleared == 0, "one-shot next not cleared before poll_one");
         check_late("one-shot", s.r);
     }
 

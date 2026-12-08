@@ -4,7 +4,7 @@
 
 namespace embr::ux::scheduler {
 
-/// Inherit and supply 'void poll(time_point now)'
+/// Inherit and supply 'void poll_one(time_point now)'
 template <class Clock>
 class one_shot : public poller_base
 {
@@ -21,8 +21,8 @@ public:
     /// Timestamp of the pending poll, or zero when asleep
     constexpr time_point next() const { return next_; }
 
-    /// Quasi-re-entrant: poll may call this to reschedule itself, since next
-    /// is cleared before poll runs.  Not thread safe
+    /// Quasi-re-entrant: poll_one may call this to reschedule itself, since next
+    /// is cleared before poll_one runs.  Not thread safe
     /// @param when zero cancels
     void schedule(time_point when) { next_ = when; }
 
@@ -34,7 +34,7 @@ public:
         return next_ != time_point() && next_ <= now;
     }
 
-    /// Clears next so it polls only once.  Runs before poll, so poll may
+    /// Clears next so it polls only once.  Runs before poll_one, so poll_one may
     /// schedule() again
     void consume(time_point) { next_ = time_point(); }
 };

@@ -51,7 +51,7 @@ struct test_periodic : periodic<sim_clock>
 
     test_periodic() : periodic(duration(1000)) {}
 
-    void poll(time_point now)
+    void poll_one(time_point now)
     {
         runs.push_back(now);
         if(runs.size() == 3) stop();
@@ -64,7 +64,7 @@ struct test_one_shot : one_shot<sim_clock>
     std::vector<time_point> runs;
     std::vector<time_point> next_in_poll;
 
-    void poll(time_point now)
+    void poll_one(time_point now)
     {
         next_in_poll.push_back(next());
         runs.push_back(now);
@@ -77,13 +77,13 @@ struct test_opportunistic : opportunistic<sim_clock>
 {
     std::vector<duration> gaps;
 
-    void poll(time_point now)
+    void poll_one(time_point now)
     {
         gaps.push_back(last_run() == time_point() ? duration(0) : now - last_run());
     }
 };
 
-// Bare poller: only poll, next and due, consume and last_run come from
+// Bare poller: only poll_one, next and due, consume and last_run come from
 // poller_base
 struct bare_poller : poller_base
 {
@@ -94,10 +94,10 @@ struct bare_poller : poller_base
 
     time_point next() const { return at; }
     bool due(time_point now) const { return at != time_point() && at <= now; }
-    void poll(time_point) { ++polls; }
+    void poll_one(time_point) { ++polls; }
 };
 
-// Keeps its own last run, stamped from poll, and only declares the accessor.
+// Keeps its own last run, stamped from poll_one, and only declares the accessor.
 // That hides poller_base's last_run mutator, so the using brings it back
 struct accessor_poller : poller_base
 {
@@ -110,7 +110,7 @@ struct accessor_poller : poller_base
     time_point next() const { return at; }
     bool due(time_point now) const { return at != time_point() && at <= now; }
     void consume(time_point) { at = time_point(); }
-    void poll(time_point now) { stamped = now; }
+    void poll_one(time_point now) { stamped = now; }
 
     time_point last_run() const { return stamped; }
 };
@@ -156,9 +156,9 @@ TEST_CASE("scheduler")
     const std::function<void()> pass = [&]()
     {
         ctx.start();
-        ctx.poll(p);
-        ctx.poll(s);
-        ctx.poll(o);
+        ctx.poll_one(p);
+        ctx.poll_one(s);
+        ctx.poll_one(o);
         elected.push_back(ctx.elected());
     };
 
@@ -216,7 +216,7 @@ TEST_CASE("scheduler")
         REQUIRE(b.polls == 2);
 
         ctx.start();
-        ctx.poll(b);
+        ctx.poll_one(b);
         REQUIRE(ctx.elected() == us(500));
     }
     SECTION("accessor only last_run")
@@ -228,8 +228,8 @@ TEST_CASE("scheduler")
         wake(a, us(650));
         REQUIRE(a.last_run() == time_point());
 
-        // The base's no-op mutator runs after poll, so the accessor reads
-        // what poll stamped
+        // The base's no-op mutator runs after poll_one, so the accessor reads
+        // what poll_one stamped
         wake(a, us(700));
         REQUIRE(a.last_run() == us(700));
         REQUIRE(a.next() == time_point());
@@ -238,7 +238,7 @@ TEST_CASE("scheduler")
         a.last_run(us(900));
         REQUIRE(a.last_run() == us(700));
     }
-    SECTION("one-shot reschedule from poll survives")
+    SECTION("one-shot reschedule from poll_one survives")
     {
         s.schedule(us(2500));
 
@@ -254,7 +254,7 @@ TEST_CASE("scheduler")
 
         // Forgets the previous election
         s.schedule(us(2500));
-        ctx.poll(s);
+        ctx.poll_one(s);
         REQUIRE(ctx.elected() == us(2500));
 
         sim_clock::current = us(5);
@@ -266,9 +266,9 @@ TEST_CASE("scheduler")
         ctx.start();
 
         // All asleep
-        ctx.poll(p);
-        ctx.poll(s);
-        ctx.poll(o);
+        ctx.poll_one(p);
+        ctx.poll_one(s);
+        ctx.poll_one(o);
         REQUIRE(ctx.elected() == time_point());
 
         // Smallest wins whatever order they are fed in, opportunistic's zero
@@ -278,20 +278,20 @@ TEST_CASE("scheduler")
         REQUIRE(p.next() == us(1001));
 
         ctx.start();
-        ctx.poll(s);
-        ctx.poll(o);
-        ctx.poll(p);
+        ctx.poll_one(s);
+        ctx.poll_one(o);
+        ctx.poll_one(p);
         REQUIRE(ctx.elected() == us(1001));
 
         p.stop();
         ctx.start();
-        ctx.poll(p);
-        ctx.poll(s);
+        ctx.poll_one(p);
+        ctx.poll_one(s);
         REQUIRE(ctx.elected() == us(2500));
 
         s.cancel();
         ctx.start();
-        ctx.poll(s);
+        ctx.poll_one(s);
         REQUIRE(ctx.elected() == time_point());
     }
     SECTION("elected")
@@ -304,7 +304,7 @@ TEST_CASE("scheduler")
 
         // Not fed this pass, so not part of the election
         ctx.start();
-        ctx.poll(s);
+        ctx.poll_one(s);
         REQUIRE(ctx.elected() == us(2500));
     }
     SECTION("loop")
@@ -329,7 +329,7 @@ TEST_CASE("scheduler")
         SECTION("one-shot self reschedule")
         {
             REQUIRE(counts(s.runs) == ints{ 2500, 3200 });
-            // next is cleared before poll runs
+            // next is cleared before poll_one runs
             REQUIRE(s.next_in_poll == std::vector<time_point>{ time_point(), time_point() });
             REQUIRE(s.next() == time_point());
         }

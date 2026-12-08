@@ -23,8 +23,8 @@ constexpr TimePoint min_nonzero(TimePoint a, TimePoint b)
 /// the loop, and feeds the pollers in one at a time.  One pass looks like:
 ///
 ///     ctx.start();
-///     ctx.poll(a);
-///     ctx.poll(b);
+///     ctx.poll_one(a);
+///     ctx.poll_one(b);
 ///     wake_at(ctx.elected());
 ///
 /// Sleeping, waking and arming are the caller's business: context only
@@ -60,7 +60,7 @@ public:
     /// Folding comes after the run so a poller which reschedules itself is
     /// seen
     template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
-    void poll(P& p)
+    void poll_one(P& p)
     {
         static_assert(std::is_same<typename P::time_point, time_point>::value,
             "poller and context must share a Clock");

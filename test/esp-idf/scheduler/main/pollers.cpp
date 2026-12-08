@@ -25,7 +25,7 @@ void rec::reset()
     hi = INT64_MIN;
 }
 
-void ticker::poll(time_point now)
+void ticker::poll_one(time_point now)
 {
     // consume already moved next on by a period
     const time_point sched = next() - period();
@@ -36,7 +36,7 @@ void ticker::poll(time_point now)
     if(r.n >= count) stop();
 }
 
-void shot::poll(time_point now)
+void shot::poll_one(time_point now)
 {
     if(next() != time_point()) not_cleared = not_cleared + 1;
 
@@ -49,7 +49,7 @@ void shot::poll(time_point now)
     }
 }
 
-void opp::poll(time_point now)
+void opp::poll_one(time_point now)
 {
     // last_run is the previous run: it must be what we saw last time
     if(n > 0 && last_run() != prev) gap_bad = gap_bad + 1;
@@ -83,12 +83,12 @@ void loop(idf::context& cx)
     for(;;)
     {
         cx.start();
-        cx.poll(p1);
-        cx.poll(p10);
-        cx.poll(s);
-        cx.poll(c);
-        cx.poll(one);
-        cx.poll(o);
+        cx.poll_one(p1);
+        cx.poll_one(p10);
+        cx.poll_one(s);
+        cx.poll_one(c);
+        cx.poll_one(one);
+        cx.poll_one(o);
 
         const time_point elected = cx.elected();
 

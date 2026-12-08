@@ -19,7 +19,7 @@ namespace embr::ux::scheduler::idf {
 /// like:
 ///
 ///     ctx.start();
-///     ctx.poll(a);
+///     ctx.poll_one(a);
 ///     ctx.arm(ctx.elected());
 ///     ctx.wait();
 ///

@@ -69,11 +69,11 @@ struct ticker : periodic<clock>
 
     ticker(us p, int count) : periodic(p), count(count) {}
 
-    void poll(time_point now);
+    void poll_one(time_point now);
 };
 
 /// Runs at 'want', then reschedules itself 'gap' after each run until it has
-/// run 'count' times.  next() must already be zero in poll
+/// run 'count' times.  next() must already be zero in poll_one
 struct shot : one_shot<clock>
 {
     const us gap;
@@ -84,7 +84,7 @@ struct shot : one_shot<clock>
 
     shot(us gap, int count) : gap(gap), count(count) {}
 
-    void poll(time_point now);
+    void poll_one(time_point now);
 };
 
 /// Counts every wake.  If 'notified' is nonzero it is when kick() notified,
@@ -97,7 +97,7 @@ struct opp : opportunistic<clock>
     volatile int64_t notified = 0;
     time_point prev;
 
-    void poll(time_point now);
+    void poll_one(time_point now);
 };
 
 extern ticker p1;   ///< 1 ms periodic, 500 runs

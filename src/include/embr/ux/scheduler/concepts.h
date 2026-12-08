@@ -13,26 +13,26 @@
 //                A default constructed time_point (zero, the epoch) means
 //                don't wake/asleep, so time zero is off-limits as an actual
 //                time
-//  Poller:       'p.poll(now)' with 'time_point now'
+//  Poller:       'p.poll_one(now)' with 'time_point now'
 //                Also a 'time_point' type, which must be the Clock's
 //  Schedulable:  a Poller which also has
 //                'time_point next() const'      zero when asleep
-//                'bool due(time_point now) const' true when poll should run
-//                                               now.  A pure query
+//                'bool due(time_point now) const' true when poll_one
+//                                               should run now.  A pure query
 //                'void consume(time_point now)' takes the due slot off the
-//                                               schedule, before poll runs
-//                'void last_run(time_point now)' after poll has run, stamps
+//                                               schedule, before poll_one runs
+//                'void last_run(time_point now)' after poll_one has run, stamps
 //                                               the run
-//                wake() runs them in that order: due, consume, poll,
+//                wake() runs them in that order: due, consume, poll_one,
 //                last_run.
-//                consume coming before poll means a poller which reschedules
-//                itself inside poll is not clobbered
+//                consume coming before poll_one means a poller which reschedules
+//                itself inside poll_one is not clobbered
 //
 // poller_base supplies do-nothing consume and last_run.  A poller declaring
 // only the 'last_run() const' accessor hides the base's last_run mutator, so
 // it must add 'using poller_base::last_run;' to bring it back.  The poller
 // helpers
-// (periodic, one_shot, opportunistic) supply all but 'poll'
+// (periodic, one_shot, opportunistic) supply all but 'poll_one'
 
 #if __cpp_concepts
 #include <concepts>
@@ -52,7 +52,7 @@ concept Clock = requires
 template <class T>
 concept Poller = requires(T& p, typename T::time_point now)
 {
-    p.poll(now);
+    p.poll_one(now);
 };
 
 template <class T>

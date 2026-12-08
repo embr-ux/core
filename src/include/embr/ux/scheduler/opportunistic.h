@@ -4,7 +4,7 @@
 
 namespace embr::ux::scheduler {
 
-/// Inherit and supply 'void poll(time_point now)'
+/// Inherit and supply 'void poll_one(time_point now)'
 template <class Clock>
 class opportunistic : public poller_base
 {
@@ -21,11 +21,11 @@ public:
     /// Never requests a wake of its own
     constexpr time_point next() const { return time_point(); }
 
-    /// When poll last started, or zero if it never has.  Within poll this is
+    /// When poll_one last started, or zero if it never has.  Within poll_one this is
     /// the previous run, so the gap is 'now - last_run()'
     constexpr time_point last_run() const { return last_run_; }
 
-    /// Straight call to poll on any wake
+    /// Straight call to poll_one on any wake
     constexpr bool due(time_point) const { return true; }
 
     /// Stamps last run

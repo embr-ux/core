@@ -30,7 +30,7 @@ void wake(P& p, typename P::time_point now)
     if(!p.due(now)) return;
 
     p.consume(now);
-    p.poll(now);
+    p.poll_one(now);
     p.last_run(now);
 }
 
