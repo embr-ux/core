@@ -7,15 +7,20 @@ namespace embr::ux::animator {
 /// Turns elapsed time into eased progress 0..1 as a Scalar.  Subclasses
 /// supply the curve via ease(); see curves.h for the stock ones.  What the
 /// progress drives, e.g. via lerp(), is entirely up to the caller
-template <class Scalar>
-class animator : public animator_base
+template <class TimePoint, class Scalar>
+class animator : public animator_base<TimePoint>
 {
+    using base_type = animator_base<TimePoint>;
+    using typename base_type::states;
+
 protected:
     constexpr animator(duration duration, loop_modes mode = loop_modes::once) :
-        animator_base(duration, mode)
+        base_type(duration, mode)
     {}
 
 public:
+    using typename base_type::time_point;
+
     virtual ~animator() = default;
 
     /// Shapes linear progress t, 0..1, into eased progress, also 0..1
@@ -28,9 +33,9 @@ public:
     /// lifecycle leaves it: ease(1) once a once animation has finished, so a
     /// target stays at its end value, and ease(0) when it was never started
     /// or was stopped, so a target sits at its start value
-    Scalar poll_one(time_point now)
+    Scalar poll_one(TimePoint now)
     {
-        switch(state())
+        switch(this->state())
         {
             case states::idle:      return ease(Scalar(0));
             case states::finished:  return ease(Scalar(1));
@@ -39,19 +44,19 @@ public:
 
         // Unsigned subtraction stays correct across time_point wraparound.
         // Read back as signed so a 'now' slightly before start clamps to 0
-        const uint32_t raw = now.time_since_epoch().count() -
-            started().time_since_epoch().count();
+        const uint32_t raw = base_type::narrow(now).time_since_epoch().count() -
+            this->started().time_since_epoch().count();
         const int32_t elapsed = static_cast<int32_t>(raw);
 
-        const int32_t length_count = length().count();
+        const int32_t length_count = this->length().count();
         int32_t position = elapsed < 0 ? 0 : elapsed;
 
-        switch(mode())
+        switch(this->mode())
         {
             case loop_modes::once:
                 if(position >= length_count)
                 {
-                    finish();
+                    this->finish();
                     return ease(Scalar(1));
                 }
                 break;

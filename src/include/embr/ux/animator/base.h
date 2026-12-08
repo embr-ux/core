@@ -10,8 +10,19 @@ namespace embr::ux::animator {
 /// Deliberately non-virtual, so it carries no vtable: start time, length,
 /// loop mode and state come to 8 bytes on 32-bit targets.  Not a poller
 /// either; whoever owns an animator polls it from its own poll_one(now)
+/// @tparam TimePoint the caller's time_point, e.g. its scheduler Clock's.
+/// Times are taken in it and kept on the same Clock and epoch
+template <class TimePoint>
 class animator_base
 {
+public:
+    /// The caller's time, narrowed to 32-bit milliseconds on the same Clock
+    /// and epoch.  Narrowing wraps modulo 2^32 ms, about every 49.7 days,
+    /// which is harmless: animators only ever take the difference of two
+    /// time points, never compare them
+    using time_point = estd::chrono::time_point<typename TimePoint::clock,
+        estd::chrono::duration<uint32_t, estd::milli>>;
+
 protected:
     /// Lifecycle, which poll_one() reports on when not running
     enum class states : uint8_t
@@ -40,6 +51,13 @@ protected:
     /// through a base pointer
     ~animator_base() = default;
 
+    /// Narrows the caller's time to 32-bit milliseconds, wrapping
+    static constexpr time_point narrow(TimePoint now)
+    {
+        return time_point(estd::chrono::duration_cast<typename time_point::duration>(
+            now.time_since_epoch()));
+    }
+
     constexpr time_point started() const { return start_; }
 
     constexpr states state() const { return state_; }
@@ -52,9 +70,9 @@ public:
     animator_base& operator=(const animator_base&) = delete;
 
     /// Starts, or restarts, the animation at 'now'
-    void start(time_point now)
+    void start(TimePoint now)
     {
-        start_ = now;
+        start_ = narrow(now);
         state_ = states::running;
     }
 
