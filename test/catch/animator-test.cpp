@@ -13,7 +13,7 @@ using embr::ux::scheduler::opportunistic;
 using embr::ux::scheduler::context;
 
 // Same simulated clock idea as scheduler-test: static now() reads a settable
-// static.  Microseconds, like animator::time_point
+// static.  Microseconds, converted to animator::time_point milliseconds
 struct sim_clock
 {
     using duration = estd::chrono::duration<int64_t, estd::micro>;
@@ -31,7 +31,8 @@ struct sim_clock
 // Scheduler time to animator time, both microseconds since their epoch
 time_point to_animator(sim_clock::time_point now)
 {
-    return time_point(time_point::duration(now.time_since_epoch()));
+    return time_point(estd::chrono::duration_cast<time_point::duration>(
+        now.time_since_epoch()));
 }
 
 // Records every eased progress it is handed, and lerps it onto a value
@@ -77,9 +78,9 @@ constexpr duration ms(uint16_t count)
     return duration(count);
 }
 
-time_point at_ms(int64_t count)
+time_point at_ms(uint32_t count)
 {
-    return time_point(time_point::duration(count * 1000));
+    return time_point(time_point::duration(count));
 }
 
 bool near(float a, float b)
@@ -111,6 +112,23 @@ TEST_CASE("animator easing")
 
     REQUIRE(lerp(10.0f, 20.0f, 0.25f) == 12.5f);
     REQUIRE(lerp(20.0f, 10.0f, 0.5f) == 15.0f);
+}
+
+TEST_CASE("animator time_point wraparound")
+{
+    recorder<> a(ms(1000), &easing::linear<float>, loop_modes::once, 100.0f, 300.0f);
+
+    // Starts 256 ms before the 32-bit millisecond time_point wraps
+    a.start(at_ms(UINT32_MAX - 255));
+
+    // 300 ms in, now on the far side of the wrap
+    a.step(at_ms(44));
+    REQUIRE(near(a.last(), 0.3f));
+    REQUIRE(a.running());
+
+    // A 'now' just before start clamps to the beginning
+    a.step(at_ms(UINT32_MAX - 300));
+    REQUIRE(a.last() == 0.0f);
 }
 
 TEST_CASE("animator once")

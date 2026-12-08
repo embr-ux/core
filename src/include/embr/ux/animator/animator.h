@@ -43,14 +43,14 @@ public:
     {
         if(!running())  return;
 
-        const time_point::duration one_pass = length();
-        time_point::duration elapsed = now - started();
+        // Unsigned subtraction stays correct across time_point wraparound.
+        // Read back as signed so a 'now' slightly before start clamps to 0
+        const uint32_t raw = now.time_since_epoch().count() -
+            started().time_since_epoch().count();
+        const int32_t elapsed = static_cast<int32_t>(raw);
 
-        if(elapsed < time_point::duration::zero())
-            elapsed = time_point::duration::zero();
-
-        const int64_t length_count = one_pass.count();
-        int64_t position = elapsed.count();
+        const int32_t length_count = length().count();
+        int32_t position = elapsed < 0 ? 0 : elapsed;
         bool finished = false;
 
         switch(mode())

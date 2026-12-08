@@ -8,8 +8,9 @@ namespace detail {
 
 /// Tag only, so time_point has a Clock to name.  It has no now(): whoever
 /// drives the animators supplies the time, typically by converting its own
-/// clock with time_point(time_point::duration(now.time_since_epoch())).  This keeps
-/// animator_base independent of any scheduler Clock
+/// clock with time_point(duration_cast<time_point::duration>(
+/// now.time_since_epoch())).  This keeps animator_base independent of any
+/// scheduler Clock
 struct clock;
 
 }
@@ -18,10 +19,11 @@ struct clock;
 /// animators; 16-bit milliseconds caps a pass at about 65 seconds
 using duration = estd::chrono::duration<uint16_t, estd::milli>;
 
-/// Microseconds, matching esp_clock and the scheduler's usual resolution.
-/// Wide, so it doesn't roll over
+/// 32-bit milliseconds, kept small like duration.  Wraps after about 49.7
+/// days, which is harmless: animators only ever take the difference of two
+/// time points, never compare them
 using time_point = estd::chrono::time_point<detail::clock,
-    estd::chrono::duration<int64_t, estd::micro>>;
+    estd::chrono::duration<uint32_t, estd::milli>>;
 
 /// What happens once an animation reaches its end
 enum class loop_modes : uint8_t
