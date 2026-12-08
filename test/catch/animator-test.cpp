@@ -3,13 +3,11 @@
 
 #include <catch2/catch_all.hpp>
 
-#include <vector>
-
 using namespace embr::ux::animator;
 
 namespace {
 
-using embr::ux::scheduler::opportunistic;
+using embr::ux::scheduler::periodic;
 using embr::ux::scheduler::context;
 
 // Same simulated clock idea as scheduler-test: static now() reads a settable
@@ -28,50 +26,17 @@ struct sim_clock
     static time_point now() { return current; }
 };
 
-// Scheduler time to animator time, both microseconds since their epoch
+// Scheduler microseconds to animator milliseconds
 time_point to_animator(sim_clock::time_point now)
 {
     return time_point(estd::chrono::duration_cast<time_point::duration>(
         now.time_since_epoch()));
 }
 
-// Records every eased progress it is handed, and lerps it onto a value
-template <class Scalar = float>
-struct recorder : animator<Scalar>
+sim_clock::time_point sim_ms(int64_t count)
 {
-    std::vector<Scalar> applied;
-    Scalar from;
-    Scalar to;
-    Scalar value;
-
-    recorder(duration length, typename animator<Scalar>::easing_fn easing,
-        loop_modes mode = loop_modes::once, Scalar from = Scalar(0), Scalar to = Scalar(1)) :
-        animator<Scalar>(length, easing, mode),
-        from(from),
-        to(to),
-        value(from)
-    {}
-
-    void apply(Scalar t) override
-    {
-        applied.push_back(t);
-        value = lerp(from, to, t);
-    }
-
-    Scalar last() const { return applied.back(); }
-};
-
-// Opportunistic poller stepping a list of animators on every wake
-struct animator_driver : opportunistic<sim_clock>
-{
-    std::vector<animator_base*> animators;
-
-    void poll(sim_clock::time_point now)
-    {
-        for(animator_base* a : animators)
-            a->step(to_animator(now));
-    }
-};
+    return sim_clock::time_point(sim_clock::duration(count * 1000));
+}
 
 constexpr duration ms(uint16_t count)
 {
@@ -89,6 +54,48 @@ bool near(float a, float b)
 
     return (d < 0 ? -d : d) < 1e-5f;
 }
+
+// A custom curve with state of its own: snaps progress to a number of steps
+// and counts how often it is asked
+class stepped : public animator<float>
+{
+    const int steps_;
+
+public:
+    mutable int calls = 0;
+
+    stepped(duration length, int steps) :
+        animator<float>(length),
+        steps_(steps)
+    {}
+
+    float ease(float t) const override
+    {
+        ++calls;
+        return float(int(t * float(steps_))) / float(steps_);
+    }
+};
+
+// A periodic poller which owns its animators and polls them itself,
+// lerping each onto a position
+struct slider : periodic<sim_clock>
+{
+    linear<float> straight{ms(1000)};
+    in_out<float> eased{ms(1000)};
+
+    float straight_x = 0;
+    float eased_x = 0;
+
+    slider() : periodic(sim_clock::duration(250000)) {}
+
+    void poll(sim_clock::time_point now)
+    {
+        const embr::ux::animator::time_point at = to_animator(now);
+
+        straight_x = lerp(10.0f, 110.0f, straight.poll_one(at));
+        eased_x = lerp(10.0f, 110.0f, eased.poll_one(at));
+    }
+};
 
 }
 
@@ -114,160 +121,158 @@ TEST_CASE("animator easing")
     REQUIRE(lerp(20.0f, 10.0f, 0.5f) == 15.0f);
 }
 
+TEST_CASE("animator curves forward to easing")
+{
+    const linear<float> l(ms(100));
+    const in<float> i(ms(100));
+    const out<float> o(ms(100));
+    const in_out<float> io(ms(100));
+
+    REQUIRE(l.ease(0.25f) == easing::linear(0.25f));
+    REQUIRE(i.ease(0.5f) == easing::in(0.5f));
+    REQUIRE(o.ease(0.5f) == easing::out(0.5f));
+    REQUIRE(io.ease(0.25f) == easing::in_out(0.25f));
+
+    // Through the base, as a caller holding any animator<float> would
+    const animator<float>& a = io;
+    REQUIRE(a.ease(0.75f) == 0.875f);
+}
+
 TEST_CASE("animator time_point wraparound")
 {
-    recorder<> a(ms(1000), &easing::linear<float>, loop_modes::once, 100.0f, 300.0f);
+    linear<float> a(ms(1000));
 
     // Starts 256 ms before the 32-bit millisecond time_point wraps
     a.start(at_ms(UINT32_MAX - 255));
 
     // 300 ms in, now on the far side of the wrap
-    a.step(at_ms(44));
-    REQUIRE(near(a.last(), 0.3f));
+    REQUIRE(near(a.poll_one(at_ms(44)), 0.3f));
     REQUIRE(a.running());
 
     // A 'now' just before start clamps to the beginning
-    a.step(at_ms(UINT32_MAX - 300));
-    REQUIRE(a.last() == 0.0f);
+    REQUIRE(a.poll_one(at_ms(UINT32_MAX - 300)) == 0.0f);
 }
 
 TEST_CASE("animator once")
 {
-    recorder<> a(ms(1000), &easing::linear<float>, loop_modes::once, 100.0f, 300.0f);
+    linear<float> a(ms(1000));
 
+    // Never started: holds at the start value
     REQUIRE(!a.running());
-
-    a.step(at_ms(0));
-    REQUIRE(a.applied.empty());
+    REQUIRE(a.poll_one(at_ms(500)) == 0.0f);
 
     a.start(at_ms(100));
     REQUIRE(a.running());
-    REQUIRE(a.applied.size() == 1);
-    REQUIRE(a.value == 100.0f);
 
-    a.step(at_ms(350));
-    REQUIRE(near(a.last(), 0.25f));
-    REQUIRE(a.value == 150.0f);
-
-    a.step(at_ms(600));
-    REQUIRE(near(a.last(), 0.5f));
-    REQUIRE(a.value == 200.0f);
+    REQUIRE(a.poll_one(at_ms(100)) == 0.0f);
+    REQUIRE(near(a.poll_one(at_ms(350)), 0.25f));
+    REQUIRE(near(a.poll_one(at_ms(600)), 0.5f));
     REQUIRE(a.running());
 
     // Lands exactly on the end, then stops
-    a.step(at_ms(1500));
-    REQUIRE(a.last() == 1.0f);
-    REQUIRE(a.value == 300.0f);
+    REQUIRE(a.poll_one(at_ms(1500)) == 1.0f);
     REQUIRE(!a.running());
 
-    // Stopped, so later steps do nothing
-    a.step(at_ms(2000));
-    REQUIRE(a.applied.size() == 4);
+    // Finished: holds at the end value, whatever the time
+    REQUIRE(a.poll_one(at_ms(2000)) == 1.0f);
+    REQUIRE(a.poll_one(at_ms(0)) == 1.0f);
+
+    // Restarting runs it again
+    a.start(at_ms(3000));
+    REQUIRE(near(a.poll_one(at_ms(3500)), 0.5f));
 }
 
 TEST_CASE("animator ease in out once")
 {
-    recorder<> a(ms(1000), &easing::in_out<float>);
+    in_out<float> a(ms(1000));
 
     a.start(at_ms(0));
-    a.step(at_ms(250));
-    REQUIRE(near(a.last(), 0.125f));
-
-    a.step(at_ms(500));
-    REQUIRE(near(a.last(), 0.5f));
-
-    a.step(at_ms(750));
-    REQUIRE(near(a.last(), 0.875f));
-
-    a.step(at_ms(1000));
-    REQUIRE(a.last() == 1.0f);
+    REQUIRE(near(a.poll_one(at_ms(250)), 0.125f));
+    REQUIRE(near(a.poll_one(at_ms(500)), 0.5f));
+    REQUIRE(near(a.poll_one(at_ms(750)), 0.875f));
+    REQUIRE(a.poll_one(at_ms(1000)) == 1.0f);
     REQUIRE(!a.running());
 }
 
 TEST_CASE("animator repeat")
 {
-    recorder<> a(ms(100), &easing::linear<float>, loop_modes::repeat);
+    linear<float> a(ms(100), loop_modes::repeat);
 
     a.start(at_ms(0));
-    a.step(at_ms(50));
-    REQUIRE(near(a.last(), 0.5f));
-
-    a.step(at_ms(125));
-    REQUIRE(near(a.last(), 0.25f));
-
-    a.step(at_ms(390));
-    REQUIRE(near(a.last(), 0.9f));
+    REQUIRE(near(a.poll_one(at_ms(50)), 0.5f));
+    REQUIRE(near(a.poll_one(at_ms(125)), 0.25f));
+    REQUIRE(near(a.poll_one(at_ms(390)), 0.9f));
     REQUIRE(a.running());
 
+    // Stopped: back to the start value
     a.stop();
-    a.step(at_ms(400));
-    REQUIRE(a.applied.size() == 4);
+    REQUIRE(!a.running());
+    REQUIRE(a.poll_one(at_ms(450)) == 0.0f);
 }
 
 TEST_CASE("animator ping pong")
 {
-    recorder<> a(ms(100), &easing::linear<float>, loop_modes::ping_pong);
+    linear<float> a(ms(100), loop_modes::ping_pong);
 
     a.start(at_ms(0));
 
-    a.step(at_ms(50));
-    REQUIRE(near(a.last(), 0.5f));
-
-    a.step(at_ms(100));
-    REQUIRE(near(a.last(), 1.0f));
-
-    a.step(at_ms(150));
-    REQUIRE(near(a.last(), 0.5f));
-
-    a.step(at_ms(200));
-    REQUIRE(near(a.last(), 0.0f));
-
-    a.step(at_ms(225));
-    REQUIRE(near(a.last(), 0.25f));
+    REQUIRE(near(a.poll_one(at_ms(50)), 0.5f));
+    REQUIRE(near(a.poll_one(at_ms(100)), 1.0f));
+    REQUIRE(near(a.poll_one(at_ms(150)), 0.5f));
+    REQUIRE(near(a.poll_one(at_ms(200)), 0.0f));
+    REQUIRE(near(a.poll_one(at_ms(225)), 0.25f));
     REQUIRE(a.running());
 }
 
 TEST_CASE("animator double scalar")
 {
-    recorder<double> a(ms(1000), &easing::in<double>);
+    in<double> a(ms(1000));
 
     a.start(at_ms(0));
-    a.step(at_ms(500));
-    REQUIRE(a.last() == 0.25);
+    REQUIRE(a.poll_one(at_ms(500)) == 0.25);
 }
 
-TEST_CASE("animator driven by opportunistic poller")
+TEST_CASE("animator custom ease with state")
 {
-    recorder<> linear(ms(1000), &easing::linear<float>);
-    recorder<> eased(ms(1000), &easing::in_out<float>);
+    stepped a(ms(1000), 4);
 
-    animator_driver driver;
-    driver.animators.push_back(&linear);
-    driver.animators.push_back(&eased);
+    a.start(at_ms(0));
 
+    REQUIRE(a.poll_one(at_ms(200)) == 0.0f);
+    REQUIRE(a.poll_one(at_ms(300)) == 0.25f);
+    REQUIRE(a.poll_one(at_ms(740)) == 0.5f);
+    REQUIRE(a.poll_one(at_ms(760)) == 0.75f);
+    REQUIRE(a.poll_one(at_ms(1000)) == 1.0f);
+    REQUIRE(a.calls == 5);
+}
+
+TEST_CASE("animator polled by its owning poller")
+{
+    slider s;
     context<sim_clock> ctx;
 
-    sim_clock::current = sim_clock::time_point(sim_clock::duration(1000));
+    sim_clock::current = sim_ms(1);
 
-    linear.start(to_animator(sim_clock::current));
-    eased.start(to_animator(sim_clock::current));
+    s.straight.start(to_animator(sim_clock::current));
+    s.eased.start(to_animator(sim_clock::current));
+    s.start(sim_clock::current);
 
-    // One pass at 250 ms in
-    sim_clock::current = sim_clock::time_point(sim_clock::duration(251000));
+    // First poll lands 250 ms in
+    sim_clock::current = sim_ms(251);
     ctx.start();
-    ctx.poll(driver);
+    ctx.poll(s);
 
-    REQUIRE(near(linear.last(), 0.25f));
-    REQUIRE(near(eased.last(), 0.125f));
+    REQUIRE(near(s.straight_x, 35.0f));
+    REQUIRE(near(s.eased_x, 22.5f));
+    REQUIRE(ctx.elected() == sim_ms(501));
 
-    // Opportunistic never asks for a wake of its own
-    REQUIRE(ctx.elected() == sim_clock::time_point());
-
-    sim_clock::current = sim_clock::time_point(sim_clock::duration(1001000));
+    // Then 1000 ms in, both land on the end and stop
+    sim_clock::current = sim_ms(1001);
     ctx.start();
-    ctx.poll(driver);
+    ctx.poll(s);
 
-    REQUIRE(linear.last() == 1.0f);
-    REQUIRE(!linear.running());
-    REQUIRE(!eased.running());
+    REQUIRE(s.straight_x == 110.0f);
+    REQUIRE(s.eased_x == 110.0f);
+    REQUIRE(!s.straight.running());
+    REQUIRE(!s.eased.running());
 }

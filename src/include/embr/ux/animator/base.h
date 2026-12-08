@@ -7,14 +7,25 @@
 namespace embr::ux::animator {
 
 /// Timing and lifecycle shared by every animator, whatever its Scalar.
-/// Not a poller itself: an opportunistic poller driving a list of these calls
-/// step() on each, so the scheduler stays as it is
+/// Deliberately non-virtual, so it carries no vtable: start time, length,
+/// loop mode and state come to 8 bytes on 32-bit targets.  Not a poller
+/// either; whoever owns an animator polls it from its own poll(now)
 class animator_base
 {
+protected:
+    /// Lifecycle, which poll_one() reports on when not running
+    enum class states : uint8_t
+    {
+        idle,       ///< Never started, or stopped
+        running,
+        finished    ///< A once animation which reached its end
+    };
+
+private:
     time_point start_{};
     duration duration_;
     loop_modes mode_;
-    bool running_ = false;
+    states state_ = states::idle;
 
 protected:
     /// @param duration time for one pass from start to end.  Must not be zero
@@ -25,35 +36,36 @@ protected:
         assert(duration > duration::zero());
     }
 
-    /// Starts (or restarts) at 'now'.  animator<>::start wraps this and
-    /// applies the start value
-    void begin(time_point now)
-    {
-        start_ = now;
-        running_ = true;
-    }
+    /// Protected and non-virtual: an animator_base is never destroyed
+    /// through a base pointer
+    ~animator_base() = default;
 
     constexpr time_point started() const { return start_; }
 
-public:
-    virtual ~animator_base() = default;
+    constexpr states state() const { return state_; }
 
+    /// Marks a once animation as having reached its end
+    void finish() { state_ = states::finished; }
+
+public:
     animator_base(const animator_base&) = delete;
     animator_base& operator=(const animator_base&) = delete;
 
-    /// Starts (or restarts) at 'now'
-    virtual void start(time_point now) { begin(now); }
+    /// Starts, or restarts, the animation at 'now'
+    void start(time_point now)
+    {
+        start_ = now;
+        state_ = states::running;
+    }
 
-    void stop() { running_ = false; }
+    /// Stops the animation.  It reads as not yet started until restarted
+    void stop() { state_ = states::idle; }
 
-    constexpr bool running() const { return running_; }
+    constexpr bool running() const { return state_ == states::running; }
 
     constexpr duration length() const { return duration_; }
 
     constexpr loop_modes mode() const { return mode_; }
-
-    /// Advances the animation to 'now'
-    virtual void step(time_point now) = 0;
 };
 
 }

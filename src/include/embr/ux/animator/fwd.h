@@ -38,4 +38,16 @@ class animator_base;
 template <class Scalar = float>
 class animator;
 
+template <class Scalar = float>
+class linear;
+
+template <class Scalar = float>
+class in;
+
+template <class Scalar = float>
+class out;
+
+template <class Scalar = float>
+class in_out;
+
 }

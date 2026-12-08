@@ -1,47 +1,41 @@
 #pragma once
 
 #include "base.h"
-#include "easing.h"
 
 namespace embr::ux::animator {
 
-/// Turns elapsed time into eased progress 0..1 as a Scalar and hands it to
-/// apply().  Subclass and write the target in apply(), e.g. with lerp()
+/// Turns elapsed time into eased progress 0..1 as a Scalar.  Subclasses
+/// supply the curve via ease(); see curves.h for the stock ones.  What the
+/// progress drives, e.g. via lerp(), is entirely up to the caller
 template <class Scalar>
 class animator : public animator_base
 {
-public:
-    using easing_fn = Scalar (*)(Scalar);
-
-private:
-    easing_fn easing_;
-
 protected:
-    constexpr animator(duration duration,
-        easing_fn easing = &easing::linear<Scalar>,
-        loop_modes mode = loop_modes::once) :
-        animator_base(duration, mode),
-        easing_(easing)
+    constexpr animator(duration duration, loop_modes mode = loop_modes::once) :
+        animator_base(duration, mode)
     {}
 
-    /// Receives eased progress 0..1
-    virtual void apply(Scalar t) = 0;
-
 public:
-    /// Starts (or restarts) at 'now' and applies the start value
-    void start(time_point now) override
+    virtual ~animator() = default;
+
+    /// Shapes linear progress t, 0..1, into eased progress, also 0..1
+    virtual Scalar ease(Scalar t) const = 0;
+
+    /// Eased progress at 'now'.  A once animation which reaches its end
+    /// returns ease(1) and stops running.
+    ///
+    /// When not running, nothing advances and the animation holds where its
+    /// lifecycle leaves it: ease(1) once a once animation has finished, so a
+    /// target stays at its end value, and ease(0) when it was never started
+    /// or was stopped, so a target sits at its start value
+    Scalar poll_one(time_point now)
     {
-        begin(now);
-        apply(easing_(Scalar(0)));
-    }
-
-    constexpr easing_fn easing() const { return easing_; }
-
-    void easing(easing_fn easing) { easing_ = easing; }
-
-    void step(time_point now) override
-    {
-        if(!running())  return;
+        switch(state())
+        {
+            case states::idle:      return ease(Scalar(0));
+            case states::finished:  return ease(Scalar(1));
+            case states::running:   break;
+        }
 
         // Unsigned subtraction stays correct across time_point wraparound.
         // Read back as signed so a 'now' slightly before start clamps to 0
@@ -51,15 +45,14 @@ public:
 
         const int32_t length_count = length().count();
         int32_t position = elapsed < 0 ? 0 : elapsed;
-        bool finished = false;
 
         switch(mode())
         {
             case loop_modes::once:
                 if(position >= length_count)
                 {
-                    position = length_count;
-                    finished = true;
+                    finish();
+                    return ease(Scalar(1));
                 }
                 break;
 
@@ -73,11 +66,7 @@ public:
                 break;
         }
 
-        const Scalar t = Scalar(position) / Scalar(length_count);
-
-        apply(easing_(t));
-
-        if(finished)    stop();
+        return ease(Scalar(position) / Scalar(length_count));
     }
 };
 
