@@ -3,7 +3,8 @@
 #include <embr/ux/scheduler.h>
 #include <embr/ux/scheduler/idf.h>
 
-#include <embr/bmgr/dev/led_strip.h>
+#include <esp_board_manager.h>
+#include <esp_board_manager_includes.h>
 
 using namespace estd::chrono_literals;
 using namespace embr::ux::scheduler;
@@ -12,8 +13,10 @@ using clock_type = estd::chrono::esp_clock;
 
 struct blinker : periodic<clock_type>
 {
-    embr::bmgr::dev::led_strip led_;
-    bool on_ = false;
+    periph_gpio_handle_t* led_ = nullptr;
+    dev_gpio_ctrl_config_t* config_ = nullptr;
+    // The board starts the LED at its active level
+    bool on_ = true;
 
     blinker() : periodic(500ms) {}
 
@@ -21,21 +24,21 @@ struct blinker : periodic<clock_type>
     {
         on_ = !on_;
 
-        const uint32_t level = on_ ? 16 : 0;
-
-        ESP_ERROR_CHECK(led_.set_pixel(0, level, level, level));
-        ESP_ERROR_CHECK(led_.refresh());
+        ESP_ERROR_CHECK(gpio_set_level(led_->gpio_num,
+            on_ ? config_->active_level : config_->default_level));
     }
 };
 
 extern "C" void app_main()
 {
-    ESP_ERROR_CHECK(esp_board_manager_init());
+    // Only the LED, rather than everything the board has
+    ESP_ERROR_CHECK(esp_board_manager_init_device_by_name("user_led"));
 
     static idf::context ctx;
     static blinker b;
 
-    ESP_ERROR_CHECK(b.led_.get("led_strip"));
+    ESP_ERROR_CHECK(esp_board_manager_get_device_handle("user_led", (void**)&b.led_));
+    ESP_ERROR_CHECK(esp_board_manager_get_device_config("user_led", (void**)&b.config_));
     ESP_ERROR_CHECK(ctx.init());
 
     ctx.attach();

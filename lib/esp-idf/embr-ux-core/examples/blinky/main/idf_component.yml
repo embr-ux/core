@@ -1,8 +1,4 @@
 dependencies:
   embr-ux-core:
     override_path: ../../..
-  # Not yet public
-  embr-bmgr:
-    git: git@github.com:embr-iot/esp-bmgr.git
-    path: lib/embr-bmgr
-    version: dev
+  espressif/esp_board_manager: ^0.7.5
