@@ -6,13 +6,13 @@ context::time_point context::wait() const
 {
     notifier_.wait();
 
-    if(prewake_us == 0 || armed_ == time_point()) return time_point();
+    if(prewake_us == 0 || armed_ == none) return none;
 
     const time_point now = clock_type::now();
 
     if(now < armed_ && armed_ - now <= duration(prewake_us)) return armed_;
 
-    return time_point();
+    return none;
 }
 
 esp_err_t context::init()
@@ -43,13 +43,13 @@ void context::arm(time_point next)
 {
     // NOTE: Only fine granularity is wired here.  A coarse branch is not
     // yet wired up
-    if(next == time_point())
+    if(next == none)
     {
         // Zero armed_ only ever follows a disarm, so skip a repeat one
-        if(armed_ != time_point())
+        if(armed_ != none)
         {
             ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
-            armed_ = time_point();
+            armed_ = none;
         }
 
         return;

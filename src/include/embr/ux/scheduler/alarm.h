@@ -16,6 +16,9 @@ public:
     using time_point = typename Clock::time_point;
     using duration = typename Clock::duration;
 
+    /// Zero time point, meaning asleep, disarmed or not yet started
+    static constexpr time_point none = time_point();
+
 private:
     time_point next_{};
 
@@ -36,16 +39,16 @@ public:
     /// Meant for poll_one.  The alarm must be scheduled
     void schedule_ahead(duration d)
     {
-        assert(next_ != time_point());
+        assert(next_ != none);
         next_ += d;
     }
 
     /// Zeroing next is all it takes
-    void cancel() { next_ = time_point(); }
+    void cancel() { next_ = none; }
 
     constexpr bool due(time_point now) const
     {
-        return next_ != time_point() && next_ <= now;
+        return next_ != none && next_ <= now;
     }
 
     /// Runs after poll_one.  Clears next so it fires only once, unless
@@ -54,7 +57,7 @@ public:
     /// firing again to catch up
     void last_run(time_point now)
     {
-        if(next_ <= now) next_ = time_point();
+        if(next_ <= now) next_ = none;
     }
 };
 

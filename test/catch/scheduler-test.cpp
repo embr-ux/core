@@ -31,6 +31,8 @@ struct sim_clock
 using time_point = sim_clock::time_point;
 using duration = sim_clock::duration;
 
+constexpr time_point none = context<sim_clock>::none;
+
 // Microseconds since the clock's epoch
 constexpr time_point us(int64_t count)
 {
@@ -42,7 +44,7 @@ constexpr time_point us(int64_t count)
 // stands in for a spurious or notify wake
 void sleep_until(time_point elected)
 {
-    if(elected != time_point()) sim_clock::current = elected;
+    if(elected != none) sim_clock::current = elected;
 }
 
 // Stops itself after 3 polls
@@ -95,7 +97,7 @@ struct test_opportunistic : opportunistic<sim_clock>
 
     void poll_one(time_point now)
     {
-        gaps.push_back(last_run() == time_point() ? duration(0) : now - last_run());
+        gaps.push_back(last_run() == none ? duration(0) : now - last_run());
     }
 };
 
@@ -109,7 +111,7 @@ struct bare_poller : poller_base
     int polls = 0;
 
     time_point next() const { return at; }
-    bool due(time_point now) const { return at != time_point() && at <= now; }
+    bool due(time_point now) const { return at != none && at <= now; }
     void poll_one(time_point) { ++polls; }
 };
 
@@ -124,8 +126,8 @@ struct accessor_poller : poller_base
     time_point stamped;
 
     time_point next() const { return at; }
-    bool due(time_point now) const { return at != time_point() && at <= now; }
-    void consume(time_point) { at = time_point(); }
+    bool due(time_point now) const { return at != none && at <= now; }
+    void consume(time_point) { at = none; }
     void poll_one(time_point now) { stamped = now; }
 
     time_point last_run() const { return stamped; }
@@ -187,6 +189,7 @@ TEST_CASE("scheduler")
     {
         // Zero, the epoch, is what asleep reads as
         REQUIRE(time_point() == us(0));
+        REQUIRE(none == us(0));
         REQUIRE(us(1000) < us(2000));
         REQUIRE(us(1000) + duration(500) == us(1500));
         REQUIRE((us(2500) - us(1000)).count() == 1500);
@@ -212,7 +215,7 @@ TEST_CASE("scheduler")
         REQUIRE(s.next() == us(2500));
 
         REQUIRE(co.due(us(1)));
-        REQUIRE(o.last_run() == time_point());
+        REQUIRE(o.last_run() == none);
 
         // consume is where periodic's schedule moves, last_run is alarm's
         p.consume(us(1001));
@@ -220,7 +223,7 @@ TEST_CASE("scheduler")
         s.consume(us(2500));
         REQUIRE(s.next() == us(2500));
         s.last_run(us(2500));
-        REQUIRE(s.next() == time_point());
+        REQUIRE(s.next() == none);
     }
     SECTION("poller_base defaults")
     {
@@ -244,13 +247,13 @@ TEST_CASE("scheduler")
         a.at = us(700);
 
         wake(a, us(650));
-        REQUIRE(a.last_run() == time_point());
+        REQUIRE(a.last_run() == none);
 
         // The base's no-op mutator runs after poll_one, so the accessor reads
         // what poll_one stamped
         wake(a, us(700));
         REQUIRE(a.last_run() == us(700));
-        REQUIRE(a.next() == time_point());
+        REQUIRE(a.next() == none);
 
         // The mutator is reachable, and still a no-op
         a.last_run(us(900));
@@ -271,7 +274,7 @@ TEST_CASE("scheduler")
 
         wake(s, us(2500));
         wake(s, us(3300));
-        REQUIRE(s.next() == time_point());
+        REQUIRE(s.next() == none);
 
         // Asleep, so a later wake doesn't run it
         wake(s, us(9000));
@@ -292,7 +295,7 @@ TEST_CASE("scheduler")
 
         REQUIRE(counts(r.runs) == ints{ 1030, 1510, 2001 });
         REQUIRE(counts(r.next_in_poll) == ints{ 1000, 1500, 2000 });
-        REQUIRE(r.next() == time_point());
+        REQUIRE(r.next() == none);
     }
     SECTION("alarm fallen far behind clears")
     {
@@ -303,7 +306,7 @@ TEST_CASE("scheduler")
         // Due again at 1500, already past, so it sleeps rather than catch up
         wake(r, us(2200));
         REQUIRE(counts(r.runs) == ints{ 2200 });
-        REQUIRE(r.next() == time_point());
+        REQUIRE(r.next() == none);
 
         wake(r, us(2300));
         REQUIRE(r.runs.size() == 1);
@@ -311,7 +314,7 @@ TEST_CASE("scheduler")
     SECTION("start")
     {
         REQUIRE(ctx.start() == us(1));
-        REQUIRE(ctx.elected() == time_point());
+        REQUIRE(ctx.elected() == none);
 
         // Forgets the previous election
         s.schedule(us(2500));
@@ -320,7 +323,7 @@ TEST_CASE("scheduler")
 
         sim_clock::current = us(5);
         REQUIRE(ctx.start() == us(5));
-        REQUIRE(ctx.elected() == time_point());
+        REQUIRE(ctx.elected() == none);
     }
     SECTION("election")
     {
@@ -330,7 +333,7 @@ TEST_CASE("scheduler")
         ctx.poll_one(p);
         ctx.poll_one(s);
         ctx.poll_one(o);
-        REQUIRE(ctx.elected() == time_point());
+        REQUIRE(ctx.elected() == none);
 
         // Smallest wins whatever order they are fed in, opportunistic's zero
         // never does
@@ -353,7 +356,7 @@ TEST_CASE("scheduler")
         s.cancel();
         ctx.start();
         ctx.poll_one(s);
-        REQUIRE(ctx.elected() == time_point());
+        REQUIRE(ctx.elected() == none);
     }
     SECTION("elected")
     {
@@ -385,14 +388,14 @@ TEST_CASE("scheduler")
         SECTION("periodic advance and stop")
         {
             REQUIRE(counts(p.runs) == ints{ 1001, 2001, 3001 });
-            REQUIRE(p.next() == time_point());
+            REQUIRE(p.next() == none);
         }
         SECTION("alarm self reschedule")
         {
             REQUIRE(counts(s.runs) == ints{ 2500, 3200 });
             // next is still the due time while poll_one runs
             REQUIRE(counts(s.next_in_poll) == ints{ 2500, 3200 });
-            REQUIRE(s.next() == time_point());
+            REQUIRE(s.next() == none);
         }
         SECTION("opportunistic gap")
         {
@@ -413,7 +416,7 @@ TEST_CASE("scheduler")
             REQUIRE(p.runs.size() == 3);
             REQUIRE(s.runs.size() == 2);
             REQUIRE(o.gaps.back().count() == 123);
-            REQUIRE(elected.back() == time_point());
+            REQUIRE(elected.back() == none);
         }
         SECTION("cancel")
         {
@@ -426,7 +429,7 @@ TEST_CASE("scheduler")
 
             REQUIRE(s.runs.size() == 2);
             REQUIRE(o.gaps.back().count() == 1000);
-            REQUIRE(elected.back() == time_point());
+            REQUIRE(elected.back() == none);
         }
     }
 }

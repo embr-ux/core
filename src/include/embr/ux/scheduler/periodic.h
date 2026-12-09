@@ -12,6 +12,9 @@ public:
     using time_point = typename Clock::time_point;
     using duration = typename Clock::duration;
 
+    /// Zero time point, meaning asleep, disarmed or not yet started
+    static constexpr time_point none = time_point();
+
 private:
     time_point next_{};
     const duration period_;
@@ -30,11 +33,11 @@ public:
     void start(time_point now) { next_ = now + period_; }
     void start() { start(Clock::now()); }
 
-    void stop() { next_ = time_point(); }
+    void stop() { next_ = none; }
 
     constexpr bool due(time_point now) const
     {
-        return next_ != time_point() && next_ <= now;
+        return next_ != none && next_ <= now;
     }
 
     /// Advances next poll by one period, from the scheduled time rather than

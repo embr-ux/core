@@ -26,7 +26,7 @@ namespace embr::ux::scheduler::idf {
 /// or, spinning out a prewake:
 ///
 ///     const time_point t = ctx.wait();
-///     while(t != time_point() && clock::now() < t) {}
+///     while(t != ctx.none && clock::now() < t) {}
 ///
 /// and runs in a task bootstrapped with
 ///
@@ -124,10 +124,10 @@ public:
     /// @return the new pass's time, as start()
     time_point cycle()
     {
-        if(now() != time_point())
+        if(now() != none)
         {
-            if(elected() != time_point()) arm_and_wait();
-            else arm(time_point());
+            if(elected() != none) arm_and_wait();
+            else arm(none);
         }
 
         return start();

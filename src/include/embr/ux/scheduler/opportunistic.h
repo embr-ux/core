@@ -11,6 +11,9 @@ class opportunistic : public poller_base
 public:
     using time_point = typename Clock::time_point;
 
+    /// Zero time point, meaning asleep, disarmed or not yet started
+    static constexpr time_point none = time_point();
+
 private:
     time_point last_run_{};
 
@@ -19,7 +22,7 @@ protected:
 
 public:
     /// Never requests a wake of its own
-    constexpr time_point next() const { return time_point(); }
+    constexpr time_point next() const { return none; }
 
     /// When poll_one last started, or zero if it never has.  Within poll_one this is
     /// the previous run, so the gap is 'now - last_run()'

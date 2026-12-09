@@ -38,6 +38,9 @@ public:
     using time_point = typename Clock::time_point;
     using duration = typename Clock::duration;
 
+    /// Zero time point, meaning asleep, disarmed or not yet started
+    static constexpr time_point none = time_point();
+
 private:
     time_point now_{};
     time_point next_{};
@@ -52,7 +55,7 @@ public:
     time_point start()
     {
         now_ = Clock::now();
-        next_ = time_point();
+        next_ = none;
 
         return now_;
     }
