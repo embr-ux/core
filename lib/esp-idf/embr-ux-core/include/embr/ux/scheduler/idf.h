@@ -175,6 +175,26 @@ public:
         return wait();
     }
 
+    /// Closes the previous pass and opens the next: sleeps until the elected
+    /// time or a notify, though not before the first pass.  With nothing
+    /// scheduled it yields one tick and comes right back around rather than
+    /// waiting on a notify, so opportunistic pollers keep running
+    /// @return the new pass's time, as start()
+    time_point cycle()
+    {
+        if(now() != time_point())
+        {
+            if(elected() != time_point()) arm_and_wait();
+            else
+            {
+                arm(time_point());
+                vTaskDelay(1);
+            }
+        }
+
+        return start();
+    }
+
     // Init and attach to current task
     static context create()
     {

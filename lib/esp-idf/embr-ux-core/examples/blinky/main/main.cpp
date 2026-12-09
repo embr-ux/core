@@ -75,8 +75,7 @@ extern "C" void app_main()
 
     for(;;)
     {
-        ctx.start();
+        ctx.cycle();
         ctx.poll_one(b);
-        ctx.arm_and_wait();
     }
 }

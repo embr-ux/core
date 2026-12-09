@@ -43,6 +43,9 @@ private:
     time_point next_{};
 
 public:
+    /// The current pass's stamped time, or zero until the first start()
+    constexpr time_point now() const { return now_; }
+
     /// Opens a pass: stamps the time every poller in it will see, and
     /// forgets the previous election
     /// @return the stamped time
