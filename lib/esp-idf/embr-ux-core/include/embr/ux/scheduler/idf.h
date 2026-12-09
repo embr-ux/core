@@ -185,4 +185,6 @@ public:
     }
 };
 
+using periodic = scheduler::periodic<estd::chrono::esp_clock>;
+
 }

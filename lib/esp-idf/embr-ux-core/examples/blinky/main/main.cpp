@@ -13,7 +13,7 @@
 using namespace estd::chrono_literals;
 using namespace embr::ux::scheduler;
 
-struct blinker : periodic<estd::chrono::esp_clock>
+struct blinker : idf::periodic
 {
 #ifdef CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
     static constexpr const char* plain_name = CONFIG_EXAMPLE_BMGR_LED_NAME;
@@ -33,17 +33,12 @@ struct blinker : periodic<estd::chrono::esp_clock>
     void init()
     {
 #if CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
-        if(esp_board_manager_init_device_by_name(plain_name) == ESP_OK)
-        {
-            ESP_ERROR_CHECK(esp_board_manager_get_device_handle(plain_name, (void**)&plain_));
-            ESP_ERROR_CHECK(esp_board_manager_get_device_config(plain_name, (void**)&config_));
-        }
+        ESP_ERROR_CHECK(esp_board_manager_init_device_by_name(plain_name));
+        ESP_ERROR_CHECK(esp_board_manager_get_device_handle(plain_name, (void**)&plain_));
+        ESP_ERROR_CHECK(esp_board_manager_get_device_config(plain_name, (void**)&config_));
 #elif CONFIG_ESP_BOARD_DEV_LED_STRIP_SUPPORT
-        if(esp_board_manager_init_device_by_name(strip_name) == ESP_OK)
-        {
-            ESP_ERROR_CHECK(strip_.get(strip_name));
-            return;
-        }
+        ESP_ERROR_CHECK(esp_board_manager_init_device_by_name(strip_name));
+        ESP_ERROR_CHECK(strip_.get(strip_name));
 #else
         ESP_LOGW(TAG, "board has neither user_led nor led_strip");
 #endif
@@ -52,12 +47,8 @@ struct blinker : periodic<estd::chrono::esp_clock>
     void set(bool on)
     {
 #ifdef CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
-        if(plain_ != nullptr)
-        {
-            ESP_ERROR_CHECK(gpio_set_level(plain_->gpio_num,
-                on ? config_->active_level : config_->default_level));
-            return;
-        }
+        ESP_ERROR_CHECK(gpio_set_level(plain_->gpio_num,
+            on ? config_->active_level : config_->default_level));
 #endif
 #ifdef CONFIG_ESP_BOARD_DEV_LED_STRIP_SUPPORT
         const uint32_t level = on ? 16 : 0;
@@ -80,7 +71,6 @@ extern "C" void app_main()
     blinker b;
 
     b.init();
-    b.set(b.on_);
     b.start();
 
     for(;;)
