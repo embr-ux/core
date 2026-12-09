@@ -39,8 +39,10 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     freertos::notifier notifier_{};
     esp_idf::gptimer gptimer_{};
 
-    /// What arm() was last asked for, which wait() reports.  Only the loop
-    /// task touches it
+    /// What arm() was last asked for, which wait() reports.  Zero means the
+    /// gptimer alarm is disarmed.  Nonzero doesn't promise it's still armed,
+    /// since a fired alarm disarms itself in hardware.  Only the loop task
+    /// touches it
     time_point armed_{};
 
     // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
@@ -142,15 +144,21 @@ public:
     /// @param next esp_timer time, typically from elected()
     void arm(time_point next)
     {
-        armed_ = next;
-
         // NOTE: Only fine granularity is wired here.  A coarse branch is not
         // yet wired up
         if(next == time_point())
         {
-            ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
+            // Zero armed_ only ever follows a disarm, so skip a repeat one
+            if(armed_ != time_point())
+            {
+                ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
+                armed_ = time_point();
+            }
+
             return;
         }
+
+        armed_ = next;
 
         // The gptimer count is not esp_timer time: they start at different
         // moments and run off different sources.  So read both back to back,
@@ -195,19 +203,15 @@ public:
 
     /// Closes the previous pass and opens the next: sleeps until the elected
     /// time or a notify, though not before the first pass.  With nothing
-    /// scheduled it yields one tick and comes right back around rather than
-    /// waiting on a notify, so opportunistic pollers keep running
+    /// scheduled it disarms and returns right away, which makes a busy loop,
+    /// so the caller manages the watchdog
     /// @return the new pass's time, as start()
     time_point cycle()
     {
         if(now() != time_point())
         {
             if(elected() != time_point()) arm_and_wait();
-            else
-            {
-                arm(time_point());
-                vTaskDelay(1);
-            }
+            else arm(time_point());
         }
 
         return start();
