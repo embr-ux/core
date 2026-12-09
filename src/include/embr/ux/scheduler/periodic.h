@@ -28,6 +28,7 @@ public:
 
     /// First poll comes one period after 'now'
     void start(time_point now) { next_ = now + period_; }
+    void start() { start(Clock::now()); }
 
     void stop() { next_ = time_point(); }
 

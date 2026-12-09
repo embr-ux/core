@@ -174,6 +174,15 @@ public:
         arm(elected());
         return wait();
     }
+
+    // Init and attach to current task
+    static context create()
+    {
+        context ctx;
+        ESP_ERROR_CHECK(ctx.init());
+        ctx.attach();
+        return ctx;
+    }
 };
 
 }

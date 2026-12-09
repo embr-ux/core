@@ -13,9 +13,7 @@
 using namespace estd::chrono_literals;
 using namespace embr::ux::scheduler;
 
-using clock_type = estd::chrono::esp_clock;
-
-struct blinker : periodic<clock_type>
+struct blinker : periodic<estd::chrono::esp_clock>
 {
 #ifdef CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
     static constexpr const char* plain_name = CONFIG_EXAMPLE_BMGR_LED_NAME;
@@ -78,15 +76,12 @@ struct blinker : periodic<clock_type>
 
 extern "C" void app_main()
 {
-    idf::context ctx;
+    auto ctx = idf::context::create();
     blinker b;
 
     b.init();
     b.set(b.on_);
-    ESP_ERROR_CHECK(ctx.init());
-
-    ctx.attach();
-    b.start(clock_type::now());
+    b.start();
 
     for(;;)
     {
