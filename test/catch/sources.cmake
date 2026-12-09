@@ -4,6 +4,7 @@ set(SOURCE_FILES
     freertos-test.cpp
     service-test.cpp
     dsp-test.cpp
+    math-test.cpp
     scheduler-test.cpp
     sequencer-test.cpp
     animator-test.cpp
