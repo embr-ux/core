@@ -73,7 +73,7 @@ public:
     /// caller wanting to run on the mark spins out itself.  Otherwise zero:
     /// no prewake, disarmed, already past, or woken further out than the
     /// prewake, e.g. by notify() from another task
-    time_point wait()
+    time_point wait() const
     {
         notifier_.wait();
 
@@ -167,6 +167,12 @@ public:
         // gets one wake
         gptimer_.get_raw_count(&count);
         if(count >= target) notifier_.notify();
+    }
+
+    time_point arm_and_wait()
+    {
+        arm(elected());
+        return wait();
     }
 };
 

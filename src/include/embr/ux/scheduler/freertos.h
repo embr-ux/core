@@ -30,7 +30,7 @@ public:
     void attach() { task_ = xTaskGetCurrentTaskHandle(); }
 
     /// Sleeps until notify() or notify_from_isr()
-    void wait() { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); }
+    void wait() const { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); }
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller

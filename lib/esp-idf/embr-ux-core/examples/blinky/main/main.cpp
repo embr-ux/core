@@ -17,14 +17,13 @@ using clock_type = estd::chrono::esp_clock;
 
 struct blinker : periodic<clock_type>
 {
-    static constexpr const char* plain_name = "user_led";
-    static constexpr const char* strip_name = "led_strip";
-
 #ifdef CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
+    static constexpr const char* plain_name = CONFIG_EXAMPLE_BMGR_LED_NAME;
     periph_gpio_handle_t* plain_ = nullptr;
     dev_gpio_ctrl_config_t* config_ = nullptr;
 #endif
 #ifdef CONFIG_ESP_BOARD_DEV_LED_STRIP_SUPPORT
+    static constexpr const char* strip_name = CONFIG_EXAMPLE_BMGR_WLED_NAME;
     embr::bmgr::dev::led_strip strip_;
 #endif
     bool on_ = false;
@@ -35,22 +34,21 @@ struct blinker : periodic<clock_type>
     /// its RGB strip
     void init()
     {
-#ifdef CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
+#if CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
         if(esp_board_manager_init_device_by_name(plain_name) == ESP_OK)
         {
             ESP_ERROR_CHECK(esp_board_manager_get_device_handle(plain_name, (void**)&plain_));
             ESP_ERROR_CHECK(esp_board_manager_get_device_config(plain_name, (void**)&config_));
-            return;
         }
-#endif
-#ifdef CONFIG_ESP_BOARD_DEV_LED_STRIP_SUPPORT
+#elif CONFIG_ESP_BOARD_DEV_LED_STRIP_SUPPORT
         if(esp_board_manager_init_device_by_name(strip_name) == ESP_OK)
         {
             ESP_ERROR_CHECK(strip_.get(strip_name));
             return;
         }
+#else
+        ESP_LOGW(TAG, "board has neither user_led nor led_strip");
 #endif
-        assert(!"board has neither user_led nor led_strip");
     }
 
     void set(bool on)
@@ -80,8 +78,8 @@ struct blinker : periodic<clock_type>
 
 extern "C" void app_main()
 {
-    static idf::context ctx;
-    static blinker b;
+    idf::context ctx;
+    blinker b;
 
     b.init();
     b.set(b.on_);
@@ -94,7 +92,6 @@ extern "C" void app_main()
     {
         ctx.start();
         ctx.poll_one(b);
-        ctx.arm(ctx.elected());
-        ctx.wait();
+        ctx.arm_and_wait();
     }
 }

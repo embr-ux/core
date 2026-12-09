@@ -1,0 +1,13 @@
+menu "embr-ux: blinky example"
+
+    config EXAMPLE_BMGR_LED_NAME
+        string "bmgr assigned gpio name for LED"
+        depends on ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
+        default "user_led"
+
+    config EXAMPLE_BMGR_WLED_NAME
+        string "bmgr assigned gpio name for RGB LED"
+        depends on ESP_BOARD_DEV_LED_STRIP_SUPPORT
+        default "led_strip"
+
+endmenu
