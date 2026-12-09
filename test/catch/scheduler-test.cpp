@@ -59,7 +59,7 @@ struct test_periodic : periodic<sim_clock>
 };
 
 // Reschedules itself once, 700 us after its first poll
-struct test_one_shot : one_shot<sim_clock>
+struct test_alarm : alarm<sim_clock>
 {
     std::vector<time_point> runs;
     std::vector<time_point> next_in_poll;
@@ -142,7 +142,7 @@ using ints = std::vector<int64_t>;
 TEST_CASE("scheduler")
 {
     test_periodic p;
-    test_one_shot s;
+    test_alarm s;
     test_opportunistic o;
 
     context<sim_clock> ctx;
@@ -181,7 +181,7 @@ TEST_CASE("scheduler")
         s.schedule(us(2500));
 
         const test_periodic& cp = p;
-        const test_one_shot& cs = s;
+        const test_alarm& cs = s;
         const test_opportunistic& co = o;
 
         // Callable on const, and asking repeatedly changes nothing
@@ -238,7 +238,7 @@ TEST_CASE("scheduler")
         a.last_run(us(900));
         REQUIRE(a.last_run() == us(700));
     }
-    SECTION("one-shot reschedule from poll_one survives")
+    SECTION("alarm reschedule from poll_one survives")
     {
         s.schedule(us(2500));
 
@@ -326,7 +326,7 @@ TEST_CASE("scheduler")
             REQUIRE(counts(p.runs) == ints{ 1001, 2001, 3001 });
             REQUIRE(p.next() == time_point());
         }
-        SECTION("one-shot self reschedule")
+        SECTION("alarm self reschedule")
         {
             REQUIRE(counts(s.runs) == ints{ 2500, 3200 });
             // next is cleared before poll_one runs

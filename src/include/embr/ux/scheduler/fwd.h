@@ -25,9 +25,9 @@ struct poller_base;
 template <class Clock>
 class periodic;
 
-/// Polls once at a scheduled time
+/// Polls once each time it is scheduled
 template <class Clock>
-class one_shot;
+class alarm;
 
 /// Polls on every wake, whatever the cause
 template <class Clock>

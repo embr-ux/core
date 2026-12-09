@@ -60,8 +60,8 @@ void run()
         else CHECK(reported == 0, "wait reported %d times with no prewake", reported);
     }
 
-    // One-shot which reschedules itself from poll_one
-    printf("one-shot self reschedule:\n");
+    // Alarm which reschedules itself from poll_one
+    printf("alarm self reschedule:\n");
     {
         s.want = clock::now() + us(5000);
         s.schedule(s.want);
@@ -70,9 +70,9 @@ void run()
         for(int i = 0; i < 200 && s.r.n < s.count; ++i) delay_ms(10);
         delay_ms(30);
 
-        CHECK(s.r.n == s.count, "one-shot ran %d of %d", s.r.n, s.count);
-        CHECK(s.not_cleared == 0, "one-shot next not cleared before poll_one");
-        check_late("one-shot", s.r);
+        CHECK(s.r.n == s.count, "alarm ran %d of %d", s.r.n, s.count);
+        CHECK(s.not_cleared == 0, "alarm next not cleared before poll_one");
+        check_late("alarm", s.r);
     }
 
     // Scheduled far out, then cancelled from this task before it is due
@@ -86,7 +86,7 @@ void run()
         kick();
         delay_ms(400);
 
-        CHECK(one.r.n == 0, "cancelled one-shot ran %d times", one.r.n);
+        CHECK(one.r.n == 0, "cancelled alarm ran %d times", one.r.n);
     }
 
     // Scheduled from this task, which then wakes the loop to take notice.
@@ -94,7 +94,7 @@ void run()
     // to drift apart
     printf("cross task schedule:\n");
     {
-        const char* names[] = { "3 ms one-shot", "500 ms one-shot" };
+        const char* names[] = { "3 ms alarm", "500 ms alarm" };
         const int64_t outs[] = { 3000, 500000 };
 
         for(int i = 0; i < 2; ++i)
@@ -122,13 +122,13 @@ void run()
 
         delay_ms(50);
 
-        CHECK(one.r.n == 1, "past due one-shot ran %d times", one.r.n);
+        CHECK(one.r.n == 1, "past due alarm ran %d times", one.r.n);
         check_late("past due", one.r);
     }
 
     // Wakes with something armed but far off: only opportunistic answers,
     // promptly, once each.  A wake this far from the armed time must not
-    // spin towards it, which the latency shows.  Then the armed one-shot
+    // spin towards it, which the latency shows.  Then the armed alarm
     // still fires, and with nothing armed after, nothing wakes at all
     printf("notify wakes, then idle:\n");
     {
@@ -154,7 +154,7 @@ void run()
 
         delay_ms(250);
 
-        CHECK(one.r.n == 1, "armed one-shot ran %d times", one.r.n);
+        CHECK(one.r.n == 1, "armed alarm ran %d times", one.r.n);
         check_late("armed behind notifies", one.r);
 
         const int after = o.n;

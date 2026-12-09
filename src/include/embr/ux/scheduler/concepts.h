@@ -32,7 +32,7 @@
 // only the 'last_run() const' accessor hides the base's last_run mutator, so
 // it must add 'using poller_base::last_run;' to bring it back.  The poller
 // helpers
-// (periodic, one_shot, opportunistic) supply all but 'poll_one'
+// (periodic, alarm, opportunistic) supply all but 'poll_one'
 
 #if __cpp_concepts
 #include <concepts>

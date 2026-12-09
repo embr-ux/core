@@ -4,9 +4,10 @@
 
 namespace embr::ux::scheduler {
 
-/// Inherit and supply 'void poll_one(time_point now)'
+/// Fires once per schedule().  It may be rescheduled at any time, poll_one
+/// included.  Inherit and supply 'void poll_one(time_point now)'
 template <class Clock>
-class one_shot : public poller_base
+class alarm : public poller_base
 {
 public:
     using time_point = typename Clock::time_point;
@@ -15,7 +16,7 @@ private:
     time_point next_{};
 
 protected:
-    constexpr one_shot() = default;
+    constexpr alarm() = default;
 
 public:
     /// Timestamp of the pending poll, or zero when asleep
@@ -34,7 +35,7 @@ public:
         return next_ != time_point() && next_ <= now;
     }
 
-    /// Clears next so it polls only once.  Runs before poll_one, so poll_one may
+    /// Clears next so it fires only once.  Runs before poll_one, so poll_one may
     /// schedule() again
     void consume(time_point) { next_ = time_point(); }
 };
