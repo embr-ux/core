@@ -72,6 +72,21 @@ struct test_alarm : alarm<sim_clock>
     }
 };
 
+// Repeats drift-free from its due time, 500 us apart, 'count' times in all
+struct test_repeat : alarm<sim_clock>
+{
+    int count = 3;
+    std::vector<time_point> runs;
+    std::vector<time_point> next_in_poll;
+
+    void poll_one(time_point now)
+    {
+        next_in_poll.push_back(next());
+        runs.push_back(now);
+        if(int(runs.size()) < count) schedule(next() + duration(500));
+    }
+};
+
 // Records the gap since its previous run, or zero on its first run
 struct test_opportunistic : opportunistic<sim_clock>
 {
@@ -198,10 +213,12 @@ TEST_CASE("scheduler")
         REQUIRE(co.due(us(1)));
         REQUIRE(o.last_run() == time_point());
 
-        // consume is where the schedule moves
+        // consume is where periodic's schedule moves, last_run is alarm's
         p.consume(us(1001));
         REQUIRE(p.next() == us(2001));
         s.consume(us(2500));
+        REQUIRE(s.next() == us(2500));
+        s.last_run(us(2500));
         REQUIRE(s.next() == time_point());
     }
     SECTION("poller_base defaults")
@@ -246,6 +263,49 @@ TEST_CASE("scheduler")
 
         REQUIRE(counts(s.runs) == ints{ 2500 });
         REQUIRE(s.next() == us(3200));
+    }
+    SECTION("alarm without reschedule sleeps")
+    {
+        s.schedule(us(2500));
+
+        wake(s, us(2500));
+        wake(s, us(3300));
+        REQUIRE(s.next() == time_point());
+
+        // Asleep, so a later wake doesn't run it
+        wake(s, us(9000));
+        REQUIRE(counts(s.runs) == ints{ 2500, 3300 });
+    }
+    SECTION("alarm reschedule from due time")
+    {
+        test_repeat r;
+
+        r.schedule(us(1000));
+
+        // Late wakes, yet each fire is due exactly 500 us after the last
+        wake(r, us(1030));
+        REQUIRE(r.next() == us(1500));
+        wake(r, us(1510));
+        REQUIRE(r.next() == us(2000));
+        wake(r, us(2001));
+
+        REQUIRE(counts(r.runs) == ints{ 1030, 1510, 2001 });
+        REQUIRE(counts(r.next_in_poll) == ints{ 1000, 1500, 2000 });
+        REQUIRE(r.next() == time_point());
+    }
+    SECTION("alarm fallen far behind clears")
+    {
+        test_repeat r;
+
+        r.schedule(us(1000));
+
+        // Due again at 1500, already past, so it sleeps rather than catch up
+        wake(r, us(2200));
+        REQUIRE(counts(r.runs) == ints{ 2200 });
+        REQUIRE(r.next() == time_point());
+
+        wake(r, us(2300));
+        REQUIRE(r.runs.size() == 1);
     }
     SECTION("start")
     {
@@ -329,8 +389,8 @@ TEST_CASE("scheduler")
         SECTION("alarm self reschedule")
         {
             REQUIRE(counts(s.runs) == ints{ 2500, 3200 });
-            // next is cleared before poll_one runs
-            REQUIRE(s.next_in_poll == std::vector<time_point>{ time_point(), time_point() });
+            // next is still the due time while poll_one runs
+            REQUIRE(counts(s.next_in_poll) == ints{ 2500, 3200 });
             REQUIRE(s.next() == time_point());
         }
         SECTION("opportunistic gap")

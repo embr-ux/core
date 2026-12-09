@@ -22,11 +22,12 @@
 //                'void consume(time_point now)' takes the due slot off the
 //                                               schedule, before poll_one runs
 //                'void last_run(time_point now)' after poll_one has run, stamps
-//                                               the run
+//                                               or settles the run
 //                wake() runs them in that order: due, consume, poll_one,
 //                last_run.
 //                consume coming before poll_one means a poller which reschedules
-//                itself inside poll_one is not clobbered
+//                itself inside poll_one is not clobbered.  alarm instead keeps
+//                its due time through poll_one and settles in last_run
 //
 // poller_base supplies do-nothing consume and last_run.  A poller declaring
 // only the 'last_run() const' accessor hides the base's last_run mutator, so

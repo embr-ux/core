@@ -12,9 +12,11 @@ namespace embr::ux::scheduler {
 /// is_base_of check in wake() guarantees every poller has these defaults
 struct poller_base
 {
+    /// Before poll_one: takes the due slot off the schedule
     template <class TimePoint>
     void consume(TimePoint) {}
 
+    /// After poll_one: stamps or settles the run
     template <class TimePoint>
     void last_run(TimePoint) {}
 };

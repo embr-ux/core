@@ -38,7 +38,7 @@ void ticker::poll_one(time_point now)
 
 void shot::poll_one(time_point now)
 {
-    if(next() != time_point()) not_cleared = not_cleared + 1;
+    if(next() != want) not_due = not_due + 1;
 
     r.add(want, now);
 

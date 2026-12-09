@@ -73,14 +73,14 @@ struct ticker : periodic<clock>
 };
 
 /// Runs at 'want', then reschedules itself 'gap' after each run until it has
-/// run 'count' times.  next() must already be zero in poll_one
+/// run 'count' times.  next() must still read 'want' in poll_one
 struct shot : alarm<clock>
 {
     const us gap;
     const int count;
     rec r;
     time_point want;
-    volatile int not_cleared = 0;
+    volatile int not_due = 0;
 
     shot(us gap, int count) : gap(gap), count(count) {}
 

@@ -71,7 +71,7 @@ void run()
         delay_ms(30);
 
         CHECK(s.r.n == s.count, "alarm ran %d of %d", s.r.n, s.count);
-        CHECK(s.not_cleared == 0, "alarm next not cleared before poll_one");
+        CHECK(s.not_due == 0, "alarm next not its due time in poll_one");
         check_late("alarm", s.r);
     }
 
