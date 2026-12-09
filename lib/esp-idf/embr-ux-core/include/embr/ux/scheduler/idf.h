@@ -50,7 +50,25 @@ class context : public scheduler::context<estd::chrono::esp_clock>
         return static_cast<context*>(user_ctx)->notifier_.notify_from_isr();
     }
 
+    struct create_tag {};
+
+    /// What create() returns: initialized and attached to the calling task
+    explicit context(create_tag)
+    {
+        ESP_ERROR_CHECK(init());
+        attach();
+    }
+
 public:
+    context() = default;
+
+    // The gptimer alarm callback holds a pointer to this context, so it must
+    // never relocate
+    context(const context&) = delete;
+    context(context&&) = delete;
+    context& operator=(const context&) = delete;
+    context& operator=(context&&) = delete;
+
     static constexpr uint32_t resolution_hz = 1000000;
 
     /// How early the alarm fires ahead of the armed time.  Never spun away
@@ -195,13 +213,11 @@ public:
         return start();
     }
 
-    // Init and attach to current task
+    /// Inits and attaches to the calling task.  Returns a prvalue, which
+    /// C++17 guarantees is never copied or moved
     static context create()
     {
-        context ctx;
-        ESP_ERROR_CHECK(ctx.init());
-        ctx.attach();
-        return ctx;
+        return context(create_tag{});
     }
 };
 
