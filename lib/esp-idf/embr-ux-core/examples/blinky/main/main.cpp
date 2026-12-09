@@ -46,15 +46,16 @@ struct blinker : idf::periodic
 
     void set(bool on)
     {
-#ifdef CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
+#if CONFIG_ESP_BOARD_DEV_GPIO_CTRL_SUPPORT
         ESP_ERROR_CHECK(gpio_set_level(plain_->gpio_num,
             on ? config_->active_level : config_->default_level));
-#endif
-#ifdef CONFIG_ESP_BOARD_DEV_LED_STRIP_SUPPORT
+#elif CONFIG_ESP_BOARD_DEV_LED_STRIP_SUPPORT
         const uint32_t level = on ? 16 : 0;
 
         ESP_ERROR_CHECK(strip_.set_pixel(0, level, level, level));
         ESP_ERROR_CHECK(strip_.refresh());
+#else
+        (void)on;
 #endif
     }
 
