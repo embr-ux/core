@@ -2,16 +2,19 @@
 
 #include "poller.h"
 
+#include <cassert>
+
 namespace embr::ux::scheduler {
 
 /// Fires once per schedule().  It may be rescheduled at any time, poll_one
-/// included, where schedule(next() + d) gives a drift-free repeat.
+/// included, where schedule_ahead(d) gives a drift-free repeat.
 /// Inherit and supply 'void poll_one(time_point now)'
 template <class Clock>
 class alarm : public poller_base
 {
 public:
     using time_point = typename Clock::time_point;
+    using duration = typename Clock::duration;
 
 private:
     time_point next_{};
@@ -28,6 +31,14 @@ public:
     /// time after 'now' survives last_run.  Not thread safe
     /// @param when zero cancels
     void schedule(time_point when) { next_ = when; }
+
+    /// Drift-free repeat 'd' after the current due time, not after now.
+    /// Meant for poll_one.  The alarm must be scheduled
+    void schedule_ahead(duration d)
+    {
+        assert(next_ != time_point());
+        next_ += d;
+    }
 
     /// Zeroing next is all it takes
     void cancel() { next_ = time_point(); }

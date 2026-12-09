@@ -8,6 +8,7 @@
 #include <vector>
 
 using namespace embr::ux::scheduler;
+using namespace estd::chrono_literals;
 
 namespace {
 
@@ -83,7 +84,7 @@ struct test_repeat : alarm<sim_clock>
     {
         next_in_poll.push_back(next());
         runs.push_back(now);
-        if(int(runs.size()) < count) schedule(next() + duration(500));
+        if(int(runs.size()) < count) schedule_ahead(500us);
     }
 };
 
