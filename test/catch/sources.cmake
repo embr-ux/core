@@ -8,4 +8,5 @@ set(SOURCE_FILES
     scheduler-test.cpp
     sequencer-test.cpp
     animator-test.cpp
+    text-test.cpp
 )
