@@ -141,9 +141,10 @@ public:
     /// @tparam bits as notify()
     /// @return true if a higher priority task was woken, which is what an
     /// ISR callback hands back to request a yield
-    // TODO: Could be IRAM_ATTR and inlined, see idf::context::on_alarm
+    /// @remark EMBR_UX_SCHED_INLINE isn't 100% gaurunteed, so we might want a way
+    /// to do IRAM_ATTR here.  Probably never an issue though.
     template <uint32_t bits = bit>
-    bool notify_from_isr()
+    bool EMBR_UX_SCHED_INLINE notify_from_isr()
     {
         static_assert(bits != 0, "notify_from_isr needs at least one bit");
         assert(task_ != nullptr);
