@@ -34,8 +34,10 @@ namespace detail {
 
 /// Sleeps and wakes one task through FreeRTOS task notifications, as bit
 /// 'Bit' of the value at notification index 'Index'.  Other bit users may
-/// share the index, working around this one.  The loop task sleeps in wait(), anyone else, a timer ISR
-/// included, wakes it.  Nothing may notify before the loop task has attached
+/// share the index, working around this one.  Another waiter on the index
+/// consuming or clearing 'bit' is undefined behavior.  The loop task sleeps
+/// in wait(), anyone else, a timer ISR included, wakes it.  Nothing may
+/// notify before the loop task has attached
 template <UBaseType_t Index, unsigned Bit>
 class notifier
 {
@@ -73,21 +75,12 @@ public:
 
     /// Sleeps until notify() or notify_from_isr(), or 'timeout' runs out.
     /// Clears 'bit' and no other.  Woken by other bits only, sleeps on for
-    /// what's left of 'timeout'
+    /// what's left of 'timeout'.  Another waiter on this index consuming or
+    /// clearing 'bit' is undefined behavior
     /// @return true if 'bit' arrived, false on timeout
     bool wait(TickType_t timeout = portMAX_DELAY) const
     {
         uint32_t value = 0;
-
-        // Look before blocking: another waiter on this index may have
-        // consumed the pending state while leaving 'bit' set, which a
-        // blocking wait alone would sleep through
-        if(xTaskNotifyWaitIndexed(index, 0, bit, &value, 0) == pdFALSE &&
-            (value & bit) != 0)
-            ulTaskNotifyValueClearIndexed(nullptr, index, bit);
-
-        if((value & bit) != 0)  return true;
-
         const TickType_t start = xTaskGetTickCount();
         TickType_t remaining = timeout;
 
