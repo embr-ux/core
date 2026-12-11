@@ -74,44 +74,51 @@ public:
     void attach(TaskHandle_t task) { task_ = task; }
 
     /// Sleeps until notify() or notify_from_isr(), however long it takes.
-    /// Clears 'bit' and no other.  Another waiter on this index consuming or
-    /// clearing 'bit' is undefined behavior
-    /// @tparam any also wake on any other notification to this index, whatever
-    /// its bits, which are left set for their users
-    template <bool any = false>
-    void wait() const
+    /// Clears 'bit' and 'friend_bits', no others, which stay set for their
+    /// owners.  Another waiter on this index consuming or clearing 'bit' is
+    /// undefined behavior
+    /// @tparam friend_bits more bits of this index to wake on and clear along
+    /// with 'bit', e.g. those of another user sharing the task.  0, none
+    /// @return the notification value at wake, before clearing.  Never 0,
+    /// since a bit of 'bit' | 'friend_bits' is set.  Only a snapshot: more
+    /// bits may land after
+    template <uint32_t friend_bits = 0>
+    uint32_t wait() const
     {
+        constexpr uint32_t mask = bit | friend_bits;
         uint32_t value = 0;
 
-        // A notify carrying only other users' bits wakes us early.  Unless
-        // 'any', go back to sleep
-        while(xTaskNotifyWaitIndexed(index, 0, bit, &value, portMAX_DELAY) != pdTRUE ||
-            !(any || (value & bit) != 0))
+        // A notify carrying only bits outside 'mask', other users', wakes us
+        // early.  Go back to sleep
+        while(xTaskNotifyWaitIndexed(index, 0, mask, &value, portMAX_DELAY) != pdTRUE ||
+            (value & mask) == 0)
         {}
+
+        return value;
     }
 
     /// As wait(), but gives up once 'timeout' runs out.  To wait forever, use
     /// wait() instead
-    /// @return true if 'bit' arrived (or, with 'any', any notification), false
-    /// on timeout
-    template <bool any = false>
-    bool wait(TickType_t timeout) const
+    /// @return as wait(), or 0 on timeout
+    template <uint32_t friend_bits = 0>
+    uint32_t wait(TickType_t timeout) const
     {
+        constexpr uint32_t mask = bit | friend_bits;
         uint32_t value = 0;
         const TickType_t start = xTaskGetTickCount();
         TickType_t remaining = timeout;
 
-        // A notify carrying only other users' bits wakes us early.  Unless
-        // 'any', go back to sleep for whatever is left of 'timeout'
+        // A notify carrying only bits outside 'mask', other users', wakes us
+        // early.  Go back to sleep for whatever is left of 'timeout'
         for(;;)
         {
-            if(xTaskNotifyWaitIndexed(index, 0, bit, &value, remaining) == pdTRUE &&
-                (any || (value & bit) != 0))
-                return true;
+            if(xTaskNotifyWaitIndexed(index, 0, mask, &value, remaining) == pdTRUE &&
+                (value & mask) != 0)
+                return value;
 
             const TickType_t elapsed = xTaskGetTickCount() - start;
 
-            if(elapsed >= timeout)  return false;
+            if(elapsed >= timeout)  return 0;
 
             remaining = timeout - elapsed;
         }
