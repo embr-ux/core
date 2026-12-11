@@ -126,24 +126,31 @@ public:
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller
+    /// @tparam bits to set on this index.  A wait only wakes for bits in its
+    /// 'bit' | 'friend_bits'
+    template <uint32_t bits = bit>
     void notify()
     {
+        static_assert(bits != 0, "notify needs at least one bit");
         assert(task_ != nullptr);
 
-        xTaskNotifyIndexed(task_, index, bit, eSetBits);
+        xTaskNotifyIndexed(task_, index, bits, eSetBits);
     }
 
     /// Wakes the loop from an ISR
+    /// @tparam bits as notify()
     /// @return true if a higher priority task was woken, which is what an
     /// ISR callback hands back to request a yield
     // TODO: Could be IRAM_ATTR and inlined, see idf::context::on_alarm
+    template <uint32_t bits = bit>
     bool notify_from_isr()
     {
+        static_assert(bits != 0, "notify_from_isr needs at least one bit");
         assert(task_ != nullptr);
 
         BaseType_t woken = pdFALSE;
 
-        xTaskNotifyIndexedFromISR(task_, index, bit, eSetBits, &woken);
+        xTaskNotifyIndexedFromISR(task_, index, bits, eSetBits, &woken);
 
         return woken == pdTRUE;
     }
