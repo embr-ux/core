@@ -73,15 +73,29 @@ public:
     /// 'task' needn't be the calling one, so no leftover 'bit' is cleared
     void attach(TaskHandle_t task) { task_ = task; }
 
-    /// Sleeps until notify() or notify_from_isr(), or 'timeout' runs out.
+    /// Sleeps until notify() or notify_from_isr(), however long it takes.
     /// Clears 'bit' and no other.  Another waiter on this index consuming or
     /// clearing 'bit' is undefined behavior
     /// @tparam any also wake on any other notification to this index, whatever
     /// its bits, which are left set for their users
+    template <bool any = false>
+    void wait() const
+    {
+        uint32_t value = 0;
+
+        // A notify carrying only other users' bits wakes us early.  Unless
+        // 'any', go back to sleep
+        while(xTaskNotifyWaitIndexed(index, 0, bit, &value, portMAX_DELAY) != pdTRUE ||
+            !(any || (value & bit) != 0))
+        {}
+    }
+
+    /// As wait(), but gives up once 'timeout' runs out.  To wait forever, use
+    /// wait() instead
     /// @return true if 'bit' arrived (or, with 'any', any notification), false
     /// on timeout
     template <bool any = false>
-    bool wait(TickType_t timeout = portMAX_DELAY) const
+    bool wait(TickType_t timeout) const
     {
         uint32_t value = 0;
         const TickType_t start = xTaskGetTickCount();
@@ -94,9 +108,6 @@ public:
             if(xTaskNotifyWaitIndexed(index, 0, bit, &value, remaining) == pdTRUE &&
                 (any || (value & bit) != 0))
                 return true;
-
-            // portMAX_DELAY waits forever, so only ever wakes on a notify
-            if(timeout == portMAX_DELAY)    continue;
 
             const TickType_t elapsed = xTaskGetTickCount() - start;
 
