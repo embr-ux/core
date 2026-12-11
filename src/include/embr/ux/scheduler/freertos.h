@@ -33,8 +33,8 @@ namespace embr::ux::scheduler::freertos {
 namespace detail {
 
 /// Sleeps and wakes one task through FreeRTOS task notifications, as bit
-/// 'Bit' of the value at notification index 'Index', so other bit users can
-/// share the index.  The loop task sleeps in wait(), anyone else, a timer ISR
+/// 'Bit' of the value at notification index 'Index'.  Other bit users may
+/// share the index, working around this one.  The loop task sleeps in wait(), anyone else, a timer ISR
 /// included, wakes it.  Nothing may notify before the loop task has attached
 template <UBaseType_t Index, unsigned Bit>
 class notifier
@@ -67,9 +67,15 @@ public:
         ulTaskNotifyValueClearIndexed(nullptr, index, bit);
     }
 
-    /// Sleeps until notify() or notify_from_isr().  Clears 'bit' and no other.
-    /// Woken by other bits only, sleeps on
-    void wait() const
+    /// Sets the task that sleeps in wait() and gets notified, nothing more.
+    /// 'task' needn't be the calling one, so no leftover 'bit' is cleared
+    void attach(TaskHandle_t task) { task_ = task; }
+
+    /// Sleeps until notify() or notify_from_isr(), or 'timeout' runs out.
+    /// Clears 'bit' and no other.  Woken by other bits only, sleeps on for
+    /// what's left of 'timeout'
+    /// @return true if 'bit' arrived, false on timeout
+    bool wait(TickType_t timeout = portMAX_DELAY) const
     {
         uint32_t value = 0;
 
@@ -80,8 +86,26 @@ public:
             (value & bit) != 0)
             ulTaskNotifyValueClearIndexed(nullptr, index, bit);
 
-        while((value & bit) == 0)
-            xTaskNotifyWaitIndexed(index, 0, bit, &value, portMAX_DELAY);
+        if((value & bit) != 0)  return true;
+
+        const TickType_t start = xTaskGetTickCount();
+        TickType_t remaining = timeout;
+
+        for(;;)
+        {
+            if(xTaskNotifyWaitIndexed(index, 0, bit, &value, remaining) == pdTRUE &&
+                (value & bit) != 0)
+                return true;
+
+            // portMAX_DELAY waits forever, so only ever wakes on a notify
+            if(timeout == portMAX_DELAY)    continue;
+
+            const TickType_t elapsed = xTaskGetTickCount() - start;
+
+            if(elapsed >= timeout)  return false;
+
+            remaining = timeout - elapsed;
+        }
     }
 
     /// Wakes the loop from task context, e.g. after another task reschedules

@@ -37,7 +37,9 @@ menu "embr-ux scheduler"
         default 0
         help
             Task notification index freertos::notifier, and so the idf
-            scheduler context, sleeps and wakes on.  Must be below
+            scheduler context, sleeps and wakes on.  Other task notification
+            users, such as gl's flush_signal, should work around this one
+            rather than it moving for them.  Must be below
             FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES.
 
     config EMBR_UX_SCHEDULER_NOTIFY_BIT
@@ -46,7 +48,7 @@ menu "embr-ux scheduler"
         default 0
         help
             Bit of that notification value freertos::notifier sets and waits
-            on, so it can share an index with other bit users, such as gl's
-            flush_signal.
+            on.  Other bit users sharing the index should pick around this
+            one.
 
 endmenu
