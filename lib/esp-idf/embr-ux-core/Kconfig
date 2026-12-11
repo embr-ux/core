@@ -31,4 +31,22 @@ menu "embr-ux scheduler"
             0 disables it: the alarm is armed for the elected time itself and
             wait() always hands back zero.
 
+    config EMBR_UX_SCHEDULER_NOTIFY_INDEX
+        int "Scheduler task notification index"
+        range 0 31
+        default 0
+        help
+            Task notification index freertos::notifier, and so the idf
+            scheduler context, sleeps and wakes on.  Must be below
+            FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES.
+
+    config EMBR_UX_SCHEDULER_NOTIFY_BIT
+        int "Scheduler task notification bit"
+        range 0 31
+        default 0
+        help
+            Bit of that notification value freertos::notifier sets and waits
+            on, so it can share an index with other bit users, such as gl's
+            flush_signal.
+
 endmenu
