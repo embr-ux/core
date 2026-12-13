@@ -41,12 +41,8 @@ namespace detail {
 /// in wait(), anyone else, a timer ISR included, wakes it.  Nothing may
 /// notify before the loop task has attached
 ///
-/// Index 0 is FreeRTOS's default, so other code may wait on it too.  In
-/// esp-idf 6.0, pthread_join (and so std::thread::join) waits there with
-/// xTaskNotifyWait(0, 0, ...), which returns on any notification.  A bit
-/// pending or arriving while the task joins ends the join early, and IDF
-/// then deletes the still running thread.  Only matters when the notified
-/// task also joins threads, which then wants a nonzero Index
+/// Careful with Index 0 on a task which joins threads: esp-idf's
+/// pthread_join waits on any notification there, so a bit can end it early
 template <UBaseType_t Index, unsigned Bit>
 class notifier
 {
