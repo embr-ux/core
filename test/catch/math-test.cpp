@@ -1,3 +1,4 @@
+#include <embr/math/scale.h>
 #include <embr/math/vector.h>
 #include <embr/dsp/v1/matrix.h>
 #include <embr/dsp/v1/fp.h>
@@ -8,6 +9,7 @@
 
 #include "fixed-point-string.h"
 
+#include <limits>
 #include <type_traits>
 
 using namespace embr;
@@ -287,5 +289,85 @@ TEST_CASE("math: fixed_point")
         REQUIRE(r[0][1] == to_fp(-.125));
         REQUIRE(r[1][0] == to_fp(8));
         REQUIRE(r[1][1] == to_fp(-.75));
+    }
+}
+
+namespace {
+
+// Whether rescale(v, from_max, to_max) is a constant expression
+template <unsigned v, unsigned from_max, unsigned to_max, class = void>
+struct constant_rescale : std::false_type {};
+
+template <unsigned v, unsigned from_max, unsigned to_max>
+struct constant_rescale<v, from_max, to_max,
+    std::void_t<std::integral_constant<unsigned, math::rescale(v, from_max, to_max)>>> : std::true_type {};
+
+}
+
+TEST_CASE("math: scale")
+{
+    using math::clamp_unit;
+    using math::quantize;
+    using math::rescale;
+
+    SECTION("rescale keeps both ends")
+    {
+        static_assert(rescale(0u, 31u, 255u) == 0);
+        static_assert(rescale(31u, 31u, 255u) == 255);
+        static_assert(rescale(255u, 255u, 15u) == 15);
+        static_assert(rescale(uint8_t(15), uint8_t(15), uint8_t(255)) == 255);
+        static_assert(std::is_same_v<decltype(rescale(uint8_t(1), uint8_t(1), uint8_t(1))), uint8_t>);
+    }
+    SECTION("rescale rounds to nearest, halves up")
+    {
+        // 16 / 31 * 255 = 131.6
+        static_assert(rescale(16u, 31u, 255u) == 132);
+        // 127 / 255 * 31 = 15.4, 128 / 255 * 31 = 15.56
+        static_assert(rescale(127u, 255u, 31u) == 15);
+        static_assert(rescale(128u, 255u, 31u) == 16);
+        // Exactly half: 1 / 2 * 1 = 0.5 goes up, 1 / 4 * 2 = 0.5 too
+        static_assert(rescale(1u, 2u, 1u) == 1);
+        static_assert(rescale(1u, 4u, 2u) == 1);
+    }
+    SECTION("out of range input is not constant, it trips an assert")
+    {
+#ifndef NDEBUG
+        static_assert(!constant_rescale<16, 15, 255>::value);
+        static_assert(!constant_rescale<1, 0, 255>::value);
+        // 0x10000 * 0x10000 doesn't fit 32 bits
+        static_assert(!constant_rescale<0x10000, 0x10000, 0x10000>::value);
+#endif
+        static_assert(constant_rescale<15, 15, 255>::value);
+    }
+    SECTION("widening then narrowing is lossless")
+    {
+        for(unsigned from_max : { 1u, 3u, 15u, 31u, 63u })
+            for(unsigned v = 0; v <= from_max; ++v)
+                REQUIRE(rescale(rescale(v, from_max, 255u), 255u, from_max) == v);
+    }
+    SECTION("clamp_unit")
+    {
+        static_assert(clamp_unit(0.25f) == 0.25f);
+        static_assert(clamp_unit(-0.5f) == 0.0f);
+        static_assert(clamp_unit(1.5f) == 1.0f);
+        static_assert(clamp_unit(0.5) == 0.5);
+        REQUIRE(clamp_unit(std::numeric_limits<float>::quiet_NaN()) == 0.0f);
+        REQUIRE(clamp_unit(std::numeric_limits<float>::infinity()) == 1.0f);
+        REQUIRE(clamp_unit(-std::numeric_limits<float>::infinity()) == 0.0f);
+        REQUIRE(clamp_unit(std::numeric_limits<double>::quiet_NaN()) == 0.0);
+    }
+    SECTION("quantize")
+    {
+        static_assert(quantize(0.0f, 255u) == 0);
+        static_assert(quantize(1.0f, 255u) == 255);
+        static_assert(quantize(0.5f, 255u) == 128);
+        static_assert(quantize(0.5f, 31u) == 16);
+        static_assert(quantize(2.0f, 15u) == 15);
+        static_assert(quantize(-1.0f, 15u) == 0);
+        static_assert(std::is_same_v<decltype(quantize(0.5f, uint8_t(255))), uint8_t>);
+        REQUIRE(quantize(std::numeric_limits<float>::quiet_NaN(), 255u) == 0);
+
+        for(unsigned v = 0; v <= 255; ++v)
+            REQUIRE(quantize(float(v) / 255.0f, 255u) == v);
     }
 }
