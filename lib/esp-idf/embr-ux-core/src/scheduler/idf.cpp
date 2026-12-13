@@ -4,15 +4,29 @@ namespace embr::ux::scheduler::idf {
 
 context::time_point context::wait() const
 {
+    // Disarmed or already due: nothing to sleep for
+    if(armed_ == none) return none;
+
     notifier_.wait();
 
-    if(prewake_us == 0 || armed_ == none) return none;
+    // From here the return means "spin until", not what's armed.  With no
+    // prewake the alarm fires right on the target, so there's never a
+    // remainder.  The window test below can't pass then either, this just
+    // skips the clock read
+    if(prewake_us == 0) return none;
 
     const time_point now = clock_type::now();
 
-    if(now < armed_ && armed_ - now <= duration(prewake_us)) return armed_;
+    // At or past the target, or armed_ is stale since a fired alarm doesn't
+    // clear it: nothing to spin
+    if(now >= armed_) return none;
 
-    return none;
+    // Woken well before the window, so by a notify() from elsewhere.
+    // Spinning would burn the whole gap
+    if(armed_ - now > duration(prewake_us)) return none;
+
+    // Our own alarm, inside the prewake window
+    return armed_;
 }
 
 esp_err_t context::init()
@@ -45,17 +59,9 @@ void context::arm(time_point next)
     // yet wired up
     if(next == none)
     {
-        // Zero armed_ only ever follows a disarm, so skip a repeat one
-        if(armed_ != none)
-        {
-            ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
-            armed_ = none;
-        }
-
+        disarm();
         return;
     }
-
-    armed_ = next;
 
     // The gptimer count is not esp_timer time: they start at different
     // moments and run off different sources.  So read both back to back,
@@ -70,10 +76,11 @@ void context::arm(time_point next)
 
     const time_point alarm = next - duration(prewake_us);
 
-    // An alarm count already passed never fires, so wake right away instead
+    // An alarm count already passed never fires.  Arm nothing, so wait()
+    // returns right away.  Disarm too, so no earlier alarm wakes us later
     if(alarm <= now)
     {
-        notifier_.notify();
+        disarm();
         return;
     }
 
@@ -85,11 +92,23 @@ void context::arm(time_point next)
     config.alarm_count = target;
     ESP_ERROR_CHECK(gptimer_.set_alarm_action(&config));
 
-    // The count may have passed 'target' while the alarm was being armed.
-    // Notifying again is harmless if the alarm did fire, the loop just
-    // gets one wake
+    // The count may have passed 'target' while the alarm was being armed,
+    // so treat it as due as above.  The alarm stays set: it may still fire,
+    // or have fired already, leaving a pending notify.  That's harmless, it
+    // only makes a later wait() wake early once.  Disarming wouldn't save
+    // that, since it may have fired already
     gptimer_.get_raw_count(&count);
-    if(count >= target) notifier_.notify();
+    armed_ = count >= target ? none : next;
+}
+
+void context::disarm()
+{
+    // Zero armed_ follows a disarm, or the race above whose alarm is spent,
+    // so skip a repeat one
+    if(armed_ == none) return;
+
+    ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
+    armed_ = none;
 }
 
 }

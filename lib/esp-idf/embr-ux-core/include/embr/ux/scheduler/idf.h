@@ -28,6 +28,11 @@ namespace embr::ux::scheduler::idf {
 ///     const time_point t = ctx.wait();
 ///     while(t != ctx.none && clock::now() < t) {}
 ///
+/// With nothing scheduled, or something already due, wait() returns right
+/// away rather than sleep, so such a loop spins.  One that would rather sleep
+/// until another task notifies it calls notifier().wait() itself when
+/// elected() is none.
+///
 /// and runs in a task bootstrapped with
 ///
 ///     void loop(idf::context& ctx);
@@ -39,11 +44,14 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     freertos::notifier notifier_{};
     esp_idf::gptimer gptimer_{};
 
-    /// What arm() was last asked for, which wait() reports.  Zero means the
-    /// gptimer alarm is disarmed.  Nonzero doesn't promise it's still armed,
-    /// since a fired alarm disarms itself in hardware.  Only the loop task
-    /// touches it
+    /// What arm() last armed, which wait() reports.  Zero means disarmed, or
+    /// already due when arm() was called, and either way wait() doesn't
+    /// sleep.  Nonzero doesn't promise it's still armed, since a fired alarm
+    /// disarms itself in hardware.  Only the loop task touches it
     time_point armed_{};
+
+    /// Disarms the gptimer alarm unless armed_ says it already is
+    void disarm();
 
     // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
     // out of the alarm ISR
@@ -88,15 +96,20 @@ public:
     /// by freertos::notifier::start, which does this for you
     void attach() { notifier_.attach(); }
 
-    /// Sleeps until the alarm or notify().  Never busy-waits
+    /// Sleeps until the alarm or notify().  Returns right away instead when
+    /// disarmed, or when arm() found its time already due.  Never busy-waits.
+    /// To sleep with nothing armed until another task notifies, call
+    /// notifier().wait() directly
     /// @return the armed time if woken within prewake_us ahead of it, which a
     /// caller wanting to run on the mark spins out itself.  Otherwise zero:
-    /// no prewake, disarmed, already past, or woken further out than the
+    /// no prewake, disarmed, already due, or woken further out than the
     /// prewake, e.g. by notify() from another task
     time_point wait() const;
 
     /// Wakes the loop from task context, e.g. after another task reschedules
-    /// a poller
+    /// a poller.  Wakes a sleeping wait().  One landing while wait() isn't
+    /// sleeping stays pending, and the next wait() that sleeps returns early
+    /// once
     void notify() { notifier_.notify(); }
 
     /// The notifier underneath, for anything the forwards above don't cover
@@ -106,8 +119,8 @@ public:
     esp_err_t init();
 
     /// Wakes the loop at 'next' less prewake_us, or disarms when zero.  Past
-    /// due, or within prewake_us of due, wakes it right away.  wait() then
-    /// reports 'next' for any remainder
+    /// due, or within prewake_us of due, arms nothing and the next wait()
+    /// returns right away, with nothing to spin out
     /// @param next esp_timer time, typically from elected()
     void arm(time_point next);
 
@@ -124,11 +137,7 @@ public:
     /// @return the new pass's time, as start()
     time_point cycle()
     {
-        if(now() != none)
-        {
-            if(elected() != none) arm_and_wait();
-            else arm(none);
-        }
+        if(now() != none) arm_and_wait();
 
         return start();
     }

@@ -95,6 +95,14 @@ void loop(idf::context& cx)
         last_elected = T(elected);
         cx.arm(elected);
 
+        // With nothing scheduled wait() returns right away, so sleep until
+        // kick() ourselves rather than spin
+        if(elected == time_point())
+        {
+            cx.notifier().wait();
+            continue;
+        }
+
         // Spinning out a prewake is up to us
         const time_point t = cx.wait();
 
