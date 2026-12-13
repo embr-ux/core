@@ -40,6 +40,13 @@ namespace detail {
 /// consuming or clearing 'bit' is undefined behavior.  The loop task sleeps
 /// in wait(), anyone else, a timer ISR included, wakes it.  Nothing may
 /// notify before the loop task has attached
+///
+/// Index 0 is FreeRTOS's default, so other code may wait on it too.  In
+/// esp-idf 6.0, pthread_join (and so std::thread::join) waits there with
+/// xTaskNotifyWait(0, 0, ...), which returns on any notification.  A bit
+/// pending or arriving while the task joins ends the join early, and IDF
+/// then deletes the still running thread.  Only matters when the notified
+/// task also joins threads, which then wants a nonzero Index
 template <UBaseType_t Index, unsigned Bit>
 class notifier
 {
