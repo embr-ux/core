@@ -433,3 +433,42 @@ TEST_CASE("scheduler")
         }
     }
 }
+
+TEST_CASE("scheduler detail::spin_target")
+{
+    constexpr duration prewake = 200us;
+    constexpr time_point armed = time_point(duration(10000));
+
+    // Usable at compile time
+    static_assert(detail::spin_target(armed, time_point(duration(9900)), prewake) == armed,
+        "spin_target must be constexpr");
+
+    SECTION("disarmed")
+    {
+        REQUIRE(detail::spin_target(none, time_point(duration(5000)), prewake) == none);
+    }
+    SECTION("at or past armed")
+    {
+        REQUIRE(detail::spin_target(armed, armed, prewake) == none);
+        REQUIRE(detail::spin_target(armed, armed + 1us, prewake) == none);
+    }
+    SECTION("inside the window")
+    {
+        REQUIRE(detail::spin_target(armed, armed - 1us, prewake) == armed);
+        REQUIRE(detail::spin_target(armed, armed - 150us, prewake) == armed);
+    }
+    SECTION("window edge")
+    {
+        REQUIRE(detail::spin_target(armed, armed - prewake, prewake) == armed);
+        REQUIRE(detail::spin_target(armed, armed - prewake - 1us, prewake) == none);
+    }
+    SECTION("too far out")
+    {
+        REQUIRE(detail::spin_target(armed, armed - 5000us, prewake) == none);
+    }
+    SECTION("zero prewake")
+    {
+        REQUIRE(detail::spin_target(armed, armed - 1us, duration(0)) == none);
+        REQUIRE(detail::spin_target(armed, armed, duration(0)) == none);
+    }
+}

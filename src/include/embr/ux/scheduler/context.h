@@ -17,6 +17,25 @@ constexpr TimePoint min_nonzero(TimePoint a, TimePoint b)
     return a == TimePoint() ? b : (b == TimePoint() ? a : (b < a ? b : a));
 }
 
+/// For a wake which comes up to 'prewake' ahead of 'armed', so the caller
+/// spins out the remainder itself
+/// @return 'armed' when 'now' is short of it by no more than 'prewake',
+/// otherwise zero: nothing to spin
+template <class TimePoint, class Duration>
+constexpr TimePoint spin_target(TimePoint armed, TimePoint now, Duration prewake)
+{
+    // At or past the target, or 'armed' is stale: nothing to spin.  Zero
+    // (disarmed) lands here too, being earliest
+    if(now >= armed) return TimePoint();
+
+    // Woken well before the window, so not by the prewake alarm.  Spinning
+    // would burn the whole gap.  Zero prewake lands here too
+    if(armed - now > prewake) return TimePoint();
+
+    // Inside the prewake window
+    return armed;
+}
+
 }
 
 /// Elects when to wake next across pollers.  The caller owns every poller and

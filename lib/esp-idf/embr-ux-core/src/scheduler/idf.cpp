@@ -12,16 +12,10 @@ context::time_point context::spin_target() const
 
     const time_point now = clock_type::now();
 
-    // At or past the target, or armed_ is stale since a fired alarm doesn't
-    // clear it: nothing to spin.  Disarmed lands here too, none being zero
-    if(now >= armed_) return none;
-
-    // Woken well before the window, so by a notify() from elsewhere.
-    // Spinning would burn the whole gap
-    if(armed_ - now > duration(prewake_us)) return none;
-
-    // Our own alarm, inside the prewake window
-    return armed_;
+    // armed_ may be stale, since a fired alarm doesn't clear it, and a wake
+    // well ahead of the window came from a notify() elsewhere.  Neither
+    // spins: only our own alarm inside the window does
+    return detail::spin_target(armed_, now, duration(prewake_us));
 }
 
 context::time_point context::wait()
