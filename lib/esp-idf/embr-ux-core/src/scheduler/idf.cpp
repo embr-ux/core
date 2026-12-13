@@ -2,12 +2,15 @@
 
 namespace embr::ux::scheduler::idf {
 
-context::time_point context::wait() const
+context::time_point context::wait()
 {
-    // Disarmed or already due: nothing to sleep for
+    // Disarmed: nothing to sleep for
     if(armed_ == none) return none;
 
-    notifier_.wait();
+    // Found due by arm(): no alarm to sleep for either, though a prewake
+    // remainder may be left to spin
+    if(due_) due_ = false;
+    else notifier_.wait();
 
     // From here the return means "spin until", not what's armed.  With no
     // prewake the alarm fires right on the target, so there's never a
@@ -77,10 +80,16 @@ void context::arm(time_point next)
     const time_point alarm = next - duration(prewake_us);
 
     // An alarm count already passed never fires.  Arm nothing, so wait()
-    // returns right away.  Disarm too, so no earlier alarm wakes us later
+    // returns right away.  An earlier alarm may still be set though, and
+    // would wake us later, so disarm it.  Not needed when the last arm was
+    // due too, which already did, or left a spent alarm
     if(alarm <= now)
     {
-        disarm();
+        if(armed_ != none && !due_)
+            ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
+
+        armed_ = next;
+        due_ = true;
         return;
     }
 
@@ -98,17 +107,19 @@ void context::arm(time_point next)
     // only makes a later wait() wake early once.  Disarming wouldn't save
     // that, since it may have fired already
     gptimer_.get_raw_count(&count);
-    armed_ = count >= target ? none : next;
+    armed_ = next;
+    due_ = count >= target;
 }
 
 void context::disarm()
 {
-    // Zero armed_ follows a disarm, or the race above whose alarm is spent,
-    // so skip a repeat one
+    // Zero armed_ only ever follows a disarm, so skip a repeat one.  Nonzero
+    // may still have an alarm set, even a due one from the race above
     if(armed_ == none) return;
 
     ESP_ERROR_CHECK(gptimer_.set_alarm_action(nullptr));
     armed_ = none;
+    due_ = false;
 }
 
 }

@@ -28,31 +28,46 @@ constexpr TickType_t fire_timeout = pdMS_TO_TICKS(2000);
 // wait() returning within this long counts as right away
 constexpr int64_t prompt_us = 50000;
 
-// wait() under a one shot backstop notify 2 s out
-// @return how long wait() took, in microseconds
-int64_t timed_wait(context& ctx)
+// Notifies once, 2 s after construction, for as long as it lives
+struct backstop
 {
-    esp_timer_handle_t backstop = nullptr;
-    esp_timer_create_args_t args{};
+    esp_timer_handle_t timer_ = nullptr;
 
-    args.callback = [](void* arg) { static_cast<context*>(arg)->notify(); };
-    args.arg = &ctx;
-    args.name = "backstop";
+    explicit backstop(context& ctx)
+    {
+        esp_timer_create_args_t args{};
 
-    ESP_ERROR_CHECK(esp_timer_create(&args, &backstop));
-    ESP_ERROR_CHECK(esp_timer_start_once(backstop, 2000000));
+        args.callback = [](void* arg) { static_cast<context*>(arg)->notify(); };
+        args.arg = &ctx;
+        args.name = "backstop";
 
+        ESP_ERROR_CHECK(esp_timer_create(&args, &timer_));
+        ESP_ERROR_CHECK(esp_timer_start_once(timer_, 2000000));
+    }
+
+    ~backstop()
+    {
+        // Fails harmlessly once it has already fired
+        esp_timer_stop(timer_);
+        ESP_ERROR_CHECK(esp_timer_delete(timer_));
+    }
+};
+
+// What wait() returned, and how long it took in microseconds
+struct waited
+{
+    context::time_point t;
+    int64_t took;
+};
+
+// wait() under a backstop
+waited timed_wait(context& ctx)
+{
+    const backstop b(ctx);
     const int64_t start = esp_timer_get_time();
+    const context::time_point t = ctx.wait();
 
-    ctx.wait();
-
-    const int64_t took = esp_timer_get_time() - start;
-
-    // Fails harmlessly once the backstop has already fired
-    esp_timer_stop(backstop);
-    ESP_ERROR_CHECK(esp_timer_delete(backstop));
-
-    return took;
+    return waited{t, esp_timer_get_time() - start};
 }
 
 }
@@ -85,12 +100,39 @@ TEST_CASE("scheduler idf context")
     }
 
     // A target already passed arms nothing and notifies nothing, since
-    // alarm counts which have passed never fire.  wait() returns right away
+    // alarm counts which have passed never fire.  wait() returns right away,
+    // with nothing to spin since the target itself is past
     {
         ctx.arm(clock::now() - us(1000));
 
         REQUIRE(ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20)) == 0);
-        REQUIRE(timed_wait(ctx) < prompt_us);
+
+        const waited w = timed_wait(ctx);
+
+        REQUIRE(w.took < prompt_us);
+        REQUIRE(w.t == context::none);
+    }
+
+    // With a prewake, a target inside the window but not yet reached is due
+    // too: wait() returns right away, without a notify, and reports the
+    // target to spin out.  Only built with a nonzero prewake.  20 us short
+    // of the window's edge leaves room for the arm to land.  The backstop
+    // goes up first, since under QEMU making it can outlast the target
+    if constexpr(context::prewake_us > 20)
+    {
+        const backstop b(ctx);
+        const clock::time_point target = clock::now() + us(context::prewake_us - 20);
+
+        ctx.arm(target);
+
+        const context::time_point t = ctx.wait();
+        const clock::time_point after = clock::now();
+
+        // Still short of the target, else wait() rightly reports none
+        if(after < target) REQUIRE(t == target);
+
+        INFO("arm to after wait " << (after - target).count() + int64_t(context::prewake_us - 20) << " us");
+        REQUIRE(after - target < us(prompt_us));
     }
 
     // Near-now targets, the race the recheck after arming exists for: the
@@ -101,7 +143,7 @@ TEST_CASE("scheduler idf context")
         {
             ctx.arm(clock::now() + us(i));
 
-            REQUIRE(timed_wait(ctx) < prompt_us);
+            REQUIRE(timed_wait(ctx).took < prompt_us);
         }
     }
 
@@ -118,7 +160,10 @@ TEST_CASE("scheduler idf context")
 
     // Disarmed, wait() returns right away rather than sleep
     {
-        REQUIRE(timed_wait(ctx) < prompt_us);
+        const waited w = timed_wait(ctx);
+
+        REQUIRE(w.took < prompt_us);
+        REQUIRE(w.t == context::none);
     }
 
     // A notify landing while wait() isn't sleeping stays pending, and the
@@ -127,9 +172,9 @@ TEST_CASE("scheduler idf context")
         ctx.notify();
 
         ctx.arm(clock::now() + us(300000));
-        REQUIRE(timed_wait(ctx) < prompt_us);
+        REQUIRE(timed_wait(ctx).took < prompt_us);
 
         // Still armed: the alarm itself wakes the next one
-        REQUIRE(timed_wait(ctx) > prompt_us);
+        REQUIRE(timed_wait(ctx).took > prompt_us);
     }
 }

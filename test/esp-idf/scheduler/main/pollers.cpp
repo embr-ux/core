@@ -95,8 +95,8 @@ void loop(idf::context& cx)
         last_elected = T(elected);
         cx.arm(elected);
 
-        // With nothing scheduled wait() returns right away, so sleep until
-        // kick() ourselves rather than spin
+        // With nothing scheduled wait() returns right away, so rather than
+        // spin, sleep until the test task's kick()
         if(elected == time_point())
         {
             cx.notifier().wait();

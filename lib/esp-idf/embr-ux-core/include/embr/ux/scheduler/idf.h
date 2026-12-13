@@ -44,13 +44,17 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     freertos::notifier notifier_{};
     esp_idf::gptimer gptimer_{};
 
-    /// What arm() last armed, which wait() reports.  Zero means disarmed, or
-    /// already due when arm() was called, and either way wait() doesn't
-    /// sleep.  Nonzero doesn't promise it's still armed, since a fired alarm
-    /// disarms itself in hardware.  Only the loop task touches it
+    /// What arm() last asked for, which wait() reports.  Zero means
+    /// disarmed, and wait() doesn't sleep.  Nonzero doesn't promise the alarm
+    /// is still armed, since a fired alarm disarms itself in hardware.  Only
+    /// the loop task touches it
     time_point armed_{};
 
-    /// Disarms the gptimer alarm unless armed_ says it already is
+    /// arm() found armed_ already due, its alarm time past or the count past
+    /// the target, so the next wait() doesn't sleep.  wait() clears it
+    bool due_ = false;
+
+    /// Disarms the gptimer alarm and zeroes armed_, unless already zero
     void disarm();
 
     // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
@@ -100,11 +104,11 @@ public:
     /// disarmed, or when arm() found its time already due.  Never busy-waits.
     /// To sleep with nothing armed until another task notifies, call
     /// notifier().wait() directly
-    /// @return the armed time if woken within prewake_us ahead of it, which a
-    /// caller wanting to run on the mark spins out itself.  Otherwise zero:
-    /// no prewake, disarmed, already due, or woken further out than the
-    /// prewake, e.g. by notify() from another task
-    time_point wait() const;
+    /// @return the armed time if woken, or found due, within prewake_us ahead
+    /// of it, which a caller wanting to run on the mark spins out itself.
+    /// Otherwise zero: no prewake, disarmed, already past, or woken further
+    /// out than the prewake, e.g. by notify() from another task
+    time_point wait();
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller.  Wakes a sleeping wait().  One landing while wait() isn't
@@ -120,7 +124,7 @@ public:
 
     /// Wakes the loop at 'next' less prewake_us, or disarms when zero.  Past
     /// due, or within prewake_us of due, arms nothing and the next wait()
-    /// returns right away, with nothing to spin out
+    /// returns right away, reporting 'next' for any remainder
     /// @param next esp_timer time, typically from elected()
     void arm(time_point next);
 
