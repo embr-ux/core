@@ -58,7 +58,7 @@ class context : public scheduler::context<estd::chrono::esp_clock>
 
     /// The prewake window test shared by wait() and wait_any(), once woken
     /// @return armed_ if now within prewake_us ahead of it, otherwise zero
-    time_point spin_until() const;
+    time_point spin_target() const;
 
     // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
     // out of the alarm ISR

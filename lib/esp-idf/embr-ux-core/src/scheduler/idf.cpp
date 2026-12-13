@@ -2,7 +2,7 @@
 
 namespace embr::ux::scheduler::idf {
 
-context::time_point context::spin_until() const
+context::time_point context::spin_target() const
 {
     // From here the return means "spin until", not what's armed.  With no
     // prewake the alarm fires right on the target, so there's never a
@@ -39,7 +39,7 @@ context::time_point context::wait_any()
     if(due_) due_ = false;
     else notifier_.wait();
 
-    return spin_until();
+    return spin_target();
 }
 
 esp_err_t context::init()
