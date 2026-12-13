@@ -41,7 +41,7 @@ extern int fail;
 // gptimer and esp_timer are different counters lined up at each arm, and late
 // by interrupt plus task wake latency.  With a prewake the loop spins up to the
 // time wait() reports, so a poller never runs before it
-constexpr int64_t early_us = idf::context::prewake_us > 0 ? 0 : 50;
+constexpr int64_t early_us = idf::context::prewake > idf::context::prewake_type::zero() ? 0 : 50;
 constexpr int64_t late_us = 300;
 
 // How much lateness may vary across one poller's runs

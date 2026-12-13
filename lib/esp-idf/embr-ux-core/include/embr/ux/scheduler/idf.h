@@ -15,7 +15,7 @@ namespace embr::ux::scheduler::idf {
 /// Fine granularity: the alarm fires an ISR which notifies the task running
 /// the loop.  With CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US the alarm fires that
 /// much early, and wait() hands back the armed time so the caller may
-/// busy-wait the rest of the way, or not, see prewake_us.  The loop looks
+/// busy-wait the rest of the way, or not, see prewake.  The loop looks
 /// like:
 ///
 ///     ctx.start();
@@ -57,7 +57,7 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     void disarm();
 
     /// The prewake window test shared by wait() and wait_any(), once woken
-    /// @return armed_ if now within prewake_us ahead of it, otherwise zero
+    /// @return armed_ if now within prewake ahead of it, otherwise zero
     time_point spin_target() const;
 
     // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
@@ -88,11 +88,14 @@ public:
 
     static constexpr uint32_t resolution_hz = 1000000;
 
+    /// Microseconds spelled out, rather than duration, which may not stay so
+    using prewake_type = estd::chrono::duration<uint32_t, estd::micro>;
+
     /// How early the alarm fires ahead of the armed time.  Never spun away
     /// here: wait() reports the armed time and the caller decides.  Fixed at
     /// build time by Kconfig, see its help for the accuracy versus spin-wait
     /// tradeoff
-    static constexpr uint32_t prewake_us = CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US;
+    static constexpr prewake_type prewake = prewake_type(CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US);
 
     static_assert(clock_type::period::num == 1 &&
         clock_type::period::den == resolution_hz,
@@ -107,7 +110,7 @@ public:
     /// disarmed, or when arm() found its time already due.  Never busy-waits.
     /// Not blocking when disarmed suits a loop with other work to do.  To
     /// sleep with nothing armed until another task notifies, see wait_any()
-    /// @return the armed time if woken, or found due, within prewake_us ahead
+    /// @return the armed time if woken, or found due, within prewake ahead
     /// of it, which a caller wanting to run on the mark spins out itself.
     /// Otherwise zero: no prewake, disarmed, already past, or woken further
     /// out than the prewake, e.g. by notify() from another task
@@ -133,8 +136,8 @@ public:
     /// Creates, enables and starts the gptimer.  Call before anything arms it
     esp_err_t init();
 
-    /// Wakes the loop at 'next' less prewake_us, or disarms when zero.  Past
-    /// due, or within prewake_us of due, arms nothing and the next wait()
+    /// Wakes the loop at 'next' less prewake, or disarms when zero.  Past
+    /// due, or within prewake of due, arms nothing and the next wait()
     /// returns right away, reporting 'next' for any remainder
     /// @param next esp_timer time, typically from elected()
     void arm(time_point next);

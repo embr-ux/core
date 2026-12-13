@@ -15,7 +15,7 @@ namespace test {
 
 void run()
 {
-    printf("== scheduler end to end, prewake %u us ==\n", (unsigned)idf::context::prewake_us);
+    printf("== scheduler end to end, prewake %u us ==\n", (unsigned)idf::context::prewake.count());
 
     // Bootstrap.  The first pass runs without a wake, which only
     // opportunistic answers to, and leaves everything asleep
@@ -56,7 +56,7 @@ void run()
         check_late("10 ms periodic", p10.r);
 
         // wait() reports an armed time to spin out only with a prewake
-        if(idf::context::prewake_us > 0) CHECK(reported > 0, "wait never reported a prewake");
+        if(idf::context::prewake > idf::context::prewake_type::zero()) CHECK(reported > 0, "wait never reported a prewake");
         else CHECK(reported == 0, "wait reported %d times with no prewake", reported);
     }
 

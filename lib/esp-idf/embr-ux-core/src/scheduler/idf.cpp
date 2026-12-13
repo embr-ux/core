@@ -8,14 +8,14 @@ context::time_point context::spin_target() const
     // prewake the alarm fires right on the target, so there's never a
     // remainder.  The window test below can't pass then either, this just
     // skips the clock read
-    if(prewake_us == 0) return none;
+    if(prewake == prewake_type::zero()) return none;
 
     const time_point now = clock_type::now();
 
     // armed_ may be stale, since a fired alarm doesn't clear it, and a wake
     // well ahead of the window came from a notify() elsewhere.  Neither
     // spins: only our own alarm inside the window does
-    return detail::spin_target(armed_, now, duration(prewake_us));
+    return detail::spin_target(armed_, now, prewake);
 }
 
 context::time_point context::wait()
@@ -81,7 +81,7 @@ void context::arm(time_point next)
     const time_point now = clock_type::now();
     gptimer_.get_raw_count(&count);
 
-    const time_point alarm = next - duration(prewake_us);
+    const time_point alarm = next - prewake;
 
     // An alarm count already passed never fires.  Arm nothing, so wait()
     // returns right away.  An earlier alarm may still be set though, and

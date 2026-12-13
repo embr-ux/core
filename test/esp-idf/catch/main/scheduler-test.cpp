@@ -121,10 +121,10 @@ TEST_CASE("scheduler idf context")
     // target to spin out.  Only built with a nonzero prewake.  20 us short
     // of the window's edge leaves room for the arm to land.  The backstop
     // goes up first, since under QEMU making it can outlast the target
-    if constexpr(context::prewake_us > 20)
+    if constexpr(context::prewake > us(20))
     {
         const backstop b(ctx);
-        const clock::time_point target = clock::now() + us(context::prewake_us - 20);
+        const clock::time_point target = clock::now() + (context::prewake - us(20));
 
         ctx.arm(target);
 
@@ -134,7 +134,7 @@ TEST_CASE("scheduler idf context")
         // Still short of the target, else wait() rightly reports none
         if(after < target) REQUIRE(t == target);
 
-        INFO("arm to after wait " << (after - target).count() + int64_t(context::prewake_us - 20) << " us");
+        INFO("arm to after wait " << (after - target + (context::prewake - us(20))).count() << " us");
         REQUIRE(after - target < us(prompt_us));
     }
 
