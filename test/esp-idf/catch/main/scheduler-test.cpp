@@ -28,12 +28,13 @@ constexpr TickType_t fire_timeout = pdMS_TO_TICKS(2000);
 // wait() returning within this long counts as right away
 constexpr int64_t prompt_us = 50000;
 
-// Notifies once, 2 s after construction, for as long as it lives
+// Notifies once, 'after_us' after construction (2 s by default), for as
+// long as it lives
 struct backstop
 {
     esp_timer_handle_t timer_ = nullptr;
 
-    explicit backstop(context& ctx)
+    explicit backstop(context& ctx, uint64_t after_us = 2000000)
     {
         esp_timer_create_args_t args{};
 
@@ -42,7 +43,7 @@ struct backstop
         args.name = "backstop";
 
         ESP_ERROR_CHECK(esp_timer_create(&args, &timer_));
-        ESP_ERROR_CHECK(esp_timer_start_once(timer_, 2000000));
+        ESP_ERROR_CHECK(esp_timer_start_once(timer_, after_us));
     }
 
     ~backstop()
@@ -60,12 +61,14 @@ struct waited
     int64_t took;
 };
 
-// wait() under a backstop
-waited timed_wait(context& ctx)
+// wait(), or another of its kind such as wait_any(), under a backstop
+waited timed_wait(context& ctx,
+    context::time_point (context::*w)() = &context::wait,
+    uint64_t backstop_us = 2000000)
 {
-    const backstop b(ctx);
+    const backstop b(ctx, backstop_us);
     const int64_t start = esp_timer_get_time();
-    const context::time_point t = ctx.wait();
+    const context::time_point t = (ctx.*w)();
 
     return waited{t, esp_timer_get_time() - start};
 }
@@ -176,5 +179,28 @@ TEST_CASE("scheduler idf context")
 
         // Still armed: the alarm itself wakes the next one
         REQUIRE(timed_wait(ctx).took > prompt_us);
+    }
+
+    // Disarmed, wait_any() sleeps until a notify, here the backstop's at
+    // 100 ms, rather than return right away
+    {
+        ctx.arm(clock::time_point());
+
+        const waited w = timed_wait(ctx, &context::wait_any, 100000);
+
+        INFO("wait_any took " << w.took << " us");
+        REQUIRE(w.took > 90000);
+        REQUIRE(w.took < 100000 + prompt_us);
+        REQUIRE(w.t == context::none);
+    }
+
+    // A due arm makes wait_any() return right away, as wait()
+    {
+        ctx.arm(clock::now() - us(1000));
+
+        const waited w = timed_wait(ctx, &context::wait_any);
+
+        REQUIRE(w.took < prompt_us);
+        REQUIRE(w.t == context::none);
     }
 }

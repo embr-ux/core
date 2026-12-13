@@ -30,8 +30,7 @@ namespace embr::ux::scheduler::idf {
 ///
 /// With nothing scheduled, or something already due, wait() returns right
 /// away rather than sleep, so such a loop spins.  One that would rather sleep
-/// until another task notifies it calls notifier().wait() itself when
-/// elected() is none.
+/// until another task notifies it calls wait_any() instead.
 ///
 /// and runs in a task bootstrapped with
 ///
@@ -56,6 +55,10 @@ class context : public scheduler::context<estd::chrono::esp_clock>
 
     /// Disarms the gptimer alarm and zeroes armed_, unless already zero
     void disarm();
+
+    /// The prewake window test shared by wait() and wait_any(), once woken
+    /// @return armed_ if now within prewake_us ahead of it, otherwise zero
+    time_point spin_until() const;
 
     // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
     // out of the alarm ISR
@@ -102,13 +105,21 @@ public:
 
     /// Sleeps until the alarm or notify().  Returns right away instead when
     /// disarmed, or when arm() found its time already due.  Never busy-waits.
-    /// To sleep with nothing armed until another task notifies, call
-    /// notifier().wait() directly
+    /// Not blocking when disarmed suits a loop with other work to do.  To
+    /// sleep with nothing armed until another task notifies, see wait_any()
     /// @return the armed time if woken, or found due, within prewake_us ahead
     /// of it, which a caller wanting to run on the mark spins out itself.
     /// Otherwise zero: no prewake, disarmed, already past, or woken further
     /// out than the prewake, e.g. by notify() from another task
     time_point wait();
+
+    /// As wait(), but sleeps even when disarmed.  Wakes on anything which
+    /// notifies this context: its own alarm or any notify().  "Any" means
+    /// any source, not any of several events or bits.  Still returns right
+    /// away when arm() found its time already due.  Suits an event-driven
+    /// loop which has nothing else to do
+    /// @return as wait(), so zero when disarmed
+    time_point wait_any();
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller.  Wakes a sleeping wait().  One landing while wait() isn't

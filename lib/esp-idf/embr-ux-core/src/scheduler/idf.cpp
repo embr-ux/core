@@ -2,16 +2,8 @@
 
 namespace embr::ux::scheduler::idf {
 
-context::time_point context::wait()
+context::time_point context::spin_until() const
 {
-    // Disarmed: nothing to sleep for
-    if(armed_ == none) return none;
-
-    // Found due by arm(): no alarm to sleep for either, though a prewake
-    // remainder may be left to spin
-    if(due_) due_ = false;
-    else notifier_.wait();
-
     // From here the return means "spin until", not what's armed.  With no
     // prewake the alarm fires right on the target, so there's never a
     // remainder.  The window test below can't pass then either, this just
@@ -21,7 +13,7 @@ context::time_point context::wait()
     const time_point now = clock_type::now();
 
     // At or past the target, or armed_ is stale since a fired alarm doesn't
-    // clear it: nothing to spin
+    // clear it: nothing to spin.  Disarmed lands here too, none being zero
     if(now >= armed_) return none;
 
     // Woken well before the window, so by a notify() from elsewhere.
@@ -30,6 +22,24 @@ context::time_point context::wait()
 
     // Our own alarm, inside the prewake window
     return armed_;
+}
+
+context::time_point context::wait()
+{
+    // Disarmed: nothing to sleep for
+    if(armed_ == none) return none;
+
+    return wait_any();
+}
+
+context::time_point context::wait_any()
+{
+    // Found due by arm(): no alarm to sleep for, though a prewake remainder
+    // may be left to spin
+    if(due_) due_ = false;
+    else notifier_.wait();
+
+    return spin_until();
 }
 
 esp_err_t context::init()

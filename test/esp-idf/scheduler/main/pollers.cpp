@@ -95,21 +95,14 @@ void loop(idf::context& cx)
         last_elected = T(elected);
         cx.arm(elected);
 
-        // With nothing scheduled wait() returns right away, so rather than
-        // spin, sleep until the test task's kick()
-        if(elected == time_point())
-        {
-            cx.notifier().wait();
-            continue;
-        }
+        // Sleeps until its alarm, or with nothing scheduled until the test
+        // task's kick().  Spinning out a prewake is up to us
+        const time_point spin = cx.wait_any();
 
-        // Spinning out a prewake is up to us
-        const time_point t = cx.wait();
-
-        if(t != time_point())
+        if(spin != cx.none)
         {
             reported = reported + 1;
-            while(clock::now() < t) {}
+            while(clock::now() < spin) {}
         }
     }
 }
