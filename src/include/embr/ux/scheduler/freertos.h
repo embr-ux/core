@@ -6,6 +6,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include "fwd.h"
+
 #if ESP_PLATFORM
 #include <sdkconfig.h>
 #endif
