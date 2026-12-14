@@ -1,7 +1,8 @@
 version: "0.1.0"
 description: "embr::ux core"
 dependencies:
-  malachi-iot/estd: "0.8.12"
+  malachi-iot/estd: "0.8.13-alpha1"
+  # Pinned to the embr commit host CMake uses, until the next embr release
   embr-iot/embr:
-    version: "^0.4"
-    pre_release: true
+    git: https://github.com/malachi-iot/embr.git
+    version: 75ac22cd918b48ad190791f4ae3bdd97d5235ff4
