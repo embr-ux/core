@@ -50,7 +50,31 @@ struct ops
     {
         return assign(lhs, rhs, op, std::make_index_sequence<N>{});
     }
+
+    template <size_t N, class Op>
+    EMBR_DSP_INLINE_FLATTEN static constexpr matrix<T, N>& assign(
+        matrix<T, N>& lhs, const T rhs, Op op)
+    {
+        // DEBT: Do parameter pack version here too
+        for(unsigned i = 0; i < N; ++i) op(lhs[i], rhs);
+
+        return lhs;
+    }
 };
+
+template <class Tag, class T, class RHS, class Op, size_t... dims>
+EMBR_DSP_INLINE_FLATTEN constexpr detail::matrix<Tag, T, dims...>& assign(
+    detail::matrix<Tag, T, dims...>& lhs, RHS&& rhs, Op op)
+{
+    return ops<Tag, T>::assign(lhs, std::forward<RHS>(rhs), op);
+}
+
+template <class Tag, class T, class RHS, class Op, size_t... dims>
+EMBR_DSP_INLINE_FLATTEN constexpr detail::matrix<Tag, T, dims...> rvalue(
+    const detail::matrix<Tag, T, dims...>& lhs, RHS&& rhs, Op op)
+{
+    return ops<Tag, T>::rvalue(lhs, std::forward<RHS>(rhs), op);
+}
 
 template <class Derived, class T, unsigned... dims>
 class assign_ops
@@ -70,36 +94,34 @@ class assign_ops<Derived, T, N>
     constexpr Derived& d() { return *static_cast<Derived*>(this); }
     constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
 
-    template <class Op>
-    Derived& assign(const Derived& rhs, Op op)
-    {
-        return ops<typename Derived::tag, T>::assign(d(), rhs, op);
-    }
-
 public:
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(const T addend)
     {
-        Derived& lhs = d();
-        for(unsigned i = 0; i < N; ++i)
-            lhs[i] += addend;
-
-        return lhs;
+        return assign(d(), addend, [](T& lhs, const T rhs) { lhs += rhs; });
     }
 
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(const Derived& addend)
     {
-        return assign(addend, [](T& lhs, const auto rhs) { lhs += rhs; });
+        return assign(d(), addend, [](T& lhs, const auto rhs) { lhs += rhs; });
+    }
+
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(const T subtrahend)
+    {
+        return assign(d(), subtrahend, [](T& lhs, const auto rhs) { lhs -= rhs; });
     }
 
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(const Derived& subtrahend)
     {
-        assign(subtrahend, [](T& lhs, const auto rhs) { lhs -= rhs; });
+        assign(d(), subtrahend, [](T& lhs, const auto rhs) { lhs -= rhs; });
     }
 };
 
 template <class Derived, class T, unsigned N>
 class rvalue_ops<Derived, T, N>
 {
+    constexpr Derived& d() { return *static_cast<Derived*>(this); }
+    constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
+
 public:
 };
 

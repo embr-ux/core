@@ -44,14 +44,6 @@ struct matrix<Tag, T, N> :
     // Scalar is taken by value so it isn't reloaded per element, and so that
     // aliasing like v *= v[0] uses the original value throughout
 
-    constexpr this_type& operator-=(value_type s)
-    {
-        for(size_type i = 0; i < N; ++i)
-            values[i] -= s;
-
-        return *this;
-    }
-
     constexpr this_type& operator*=(value_type s)
     {
         for(size_type i = 0; i < N; ++i)
