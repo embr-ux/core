@@ -23,13 +23,13 @@ namespace detail {
 template <class T, std::size_t N, std::size_t... I>
 EMBR_MATH_INLINE constexpr vector<T, N> add(const vector<T, N>& a, const vector<T, N>& b, std::index_sequence<I...>)
 {
-    return {{ (a[I] + b[I])... }};
+    return vector<T, N>{ (a[I] + b[I])... };
 }
 
 template <class T, std::size_t N, std::size_t... I>
 EMBR_MATH_INLINE constexpr vector<T, N> subtract(const vector<T, N>& a, const vector<T, N>& b, std::index_sequence<I...>)
 {
-    return {{ (a[I] - b[I])... }};
+    return vector<T, N>{ (a[I] - b[I])... };
 }
 
 // A left fold, so the sum runs in index order
@@ -63,10 +63,10 @@ EMBR_MATH_INLINE_FLATTEN constexpr T dot(const vector<T, N>& a, const vector<T, 
 template <class T>
 EMBR_MATH_INLINE constexpr vector<T, 3> cross(const vector<T, 3>& a, const vector<T, 3>& b)
 {
-    return {{
+    return vector<T, 3>{
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0] }};
+        a[0] * b[1] - a[1] * b[0] };
 }
 
 }

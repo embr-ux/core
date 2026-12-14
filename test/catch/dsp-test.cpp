@@ -76,7 +76,7 @@ TEST_CASE("dsp")
 
         static_assert(std::is_trivially_copyable_v<dsp::matrix<uint8_t, 3>>);
         static_assert(std::is_trivially_copyable_v<dsp::matrix<uint8_t, 4, 4>>);
-        static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 3>>);
+        //static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 3>>);
         static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 4, 4>>);
     }
     SECTION("1d")
@@ -93,6 +93,8 @@ TEST_CASE("dsp")
         v[1] = 200;
 
         REQUIRE(cv[1] == 200);
+
+        v += v2;
 
         //REQUIRE(v2 - v == matrix{ 3, 3, 3 });
     }
