@@ -110,6 +110,7 @@ public:
     }   */
 
     matrix() = default;
+    matrix(const matrix&) = default;
 
     //constexpr matrix(std::initializer_list<value_type> v) {}
 
@@ -133,6 +134,8 @@ struct matrix<T, N> : detail::v1::matrix<void, T, N>
 {
     using base_type = detail::v1::matrix<void, T, N>;
     using base_type::base_type;
+
+    using base_type::operator =;
 };
 
 }

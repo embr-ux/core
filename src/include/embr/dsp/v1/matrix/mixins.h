@@ -14,22 +14,33 @@ struct ops
 
     // to put add/subtract down here at matrix level
     // CRTP/mixins are not great because aggregate initialization gets borked, and we'd like to keep that
-    template <class T2, class Op, unsigned... I>
+    template <class T2, class Op, size_t... I>
     constexpr matrix<T, sizeof ...(I)> static rvalue(
         const matrix<T, sizeof ...(I)>& lhs,
         const matrix<T2, sizeof ...(I)>& rhs,
         Op op,
         std::index_sequence<I...>)
     {
-        return {{ op(lhs[I], rhs[I])... }};
+        return matrix<T, sizeof ...(I)>{ op(lhs[I], rhs[I])... };
     }
 
-    template <class T2, unsigned N, class Op>
+    template <class T2, size_t N, class Op>
     EMBR_DSP_INLINE_FLATTEN  constexpr static matrix<T, N> rvalue(
         const matrix<T, N>& lhs,
         const matrix<T2, N>& rhs, Op op)
     {
         return rvalue(lhs, rhs, op, std::make_index_sequence<N>{});
+    }
+
+    template <size_t N, class Op>
+    EMBR_DSP_INLINE_FLATTEN static constexpr matrix<T, N> rvalue(
+        const matrix<T, N>& lhs, const T rhs, Op op)
+    {
+        matrix<T, N> temp;
+        // DEBT: Do parameter pack version here too
+        for(unsigned i = 0; i < N; ++i) temp = op(lhs[i], rhs);
+
+        return temp;
     }
 
     template <class T2, class Op, size_t... I>
@@ -95,24 +106,33 @@ class assign_ops<Derived, T, N>
     constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
 
 public:
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(const T addend)
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator*=(Arg&& addend)
     {
-        return assign(d(), addend, [](T& lhs, const T rhs) { lhs += rhs; });
+        // 14DEC26 MB DEBT: I think we need to consider a clamp operation here sometimes
+        return assign(d(), std::forward<Arg>(addend),
+            [](T& lhs, const auto& rhs) { lhs *= rhs; });
     }
 
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(const Derived& addend)
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator/=(Arg&& addend)
     {
-        return assign(d(), addend, [](T& lhs, const auto rhs) { lhs += rhs; });
+        return assign(d(), std::forward<Arg>(addend),
+            [](T& lhs, const auto& rhs) { lhs /= rhs; });
     }
 
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(const T subtrahend)
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(Arg&& addend)
     {
-        return assign(d(), subtrahend, [](T& lhs, const auto rhs) { lhs -= rhs; });
+        return assign(d(), std::forward<Arg>(addend),
+            [](T& lhs, const auto& rhs) { lhs += rhs; });
     }
 
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(const Derived& subtrahend)
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(Arg&& subtrahend)
     {
-        assign(d(), subtrahend, [](T& lhs, const auto rhs) { lhs -= rhs; });
+        return assign(d(), std::forward<Arg>(subtrahend),
+            [](T& lhs, const auto& rhs) { lhs -= rhs; });
     }
 };
 
@@ -123,6 +143,26 @@ class rvalue_ops<Derived, T, N>
     constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
 
 public:
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator*(Arg&& addend)
+    {
+        return rvalue(d(), std::forward<Arg>(addend),
+            [](const T& lhs, const auto& rhs) { return lhs * rhs; });
+    }
+
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator+(Arg&& addend)
+    {
+        return rvalue(d(), std::forward<Arg>(addend),
+            [](const T& lhs, const auto& rhs) { return lhs + rhs; });
+    }
+
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator-(Arg&& subtrahend)
+    {
+        return rvalue(d(), std::forward<Arg>(subtrahend),
+            [](const T& lhs, const auto& rhs) { return lhs - rhs; });
+    }
 };
 
 

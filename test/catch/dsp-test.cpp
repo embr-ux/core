@@ -95,6 +95,7 @@ TEST_CASE("dsp")
         REQUIRE(cv[1] == 200);
 
         v += v2;
+        //v = v - v2;
 
         //REQUIRE(v2 - v == matrix{ 3, 3, 3 });
     }
