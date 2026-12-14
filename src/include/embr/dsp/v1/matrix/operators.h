@@ -1,9 +1,11 @@
 #pragma once
 
-#include <cstddef>
-
 #include "1d.h"
 #include "2d.h"
+#include "ops.h"
+
+#include <cstddef>
+#include <iosfwd>
 
 namespace embr::dsp { inline namespace v1 {
 
@@ -52,10 +54,14 @@ constexpr matrix<decltype(T{} * U{}), R> operator*(
 }
 
 
+}}
+
+namespace embr::dsp::detail { inline namespace v1 {
+
 template <class Tag, class T1, class T2, size_t N>
 constexpr bool operator==(
-    const detail::matrix<Tag, T1, N>& lhs,
-    const detail::matrix<Tag, T2, N>& rhs)
+    const matrix<Tag, T1, N>& lhs,
+    const matrix<Tag, T2, N>& rhs)
 {
     for(size_t i = 0; i < N; ++i)
         if(lhs[i] != rhs[i])    return false;
@@ -63,8 +69,9 @@ constexpr bool operator==(
     return true;
 }
 
-template <class T1, class T2, size_t N>
-constexpr bool operator!=(const matrix<T1, N>& lhs, const matrix<T2, N>& rhs)
+template <class Tag, class T1, class T2, size_t N>
+constexpr bool operator!=(
+    const matrix<Tag, T1, N>& lhs, const matrix<Tag, T2, N>& rhs)
 {
     for(size_t i = 0; i < N; ++i)
         // First element that DOES match means we are !=
@@ -73,4 +80,19 @@ constexpr bool operator!=(const matrix<T1, N>& lhs, const matrix<T2, N>& rhs)
     return false;
 }
 
+template <class Char, class Tag, class T, size_t N>
+std::basic_ostream<Char>& operator<<(std::basic_ostream<Char>& out, const matrix<Tag, T, N>& m)
+{
+    // Bring int8_t/uint8_t/unsigned char up to an integer so it renders as such and
+    // not a character
+    using upcast = std::conditional_t<sizeof(T) == 1, int, T>;
+
+    visit<N - 1>(m, [&](const T& v) { out << upcast(v) << ", "; });
+
+    out << upcast(m[N - 1]);
+
+    return out;
+}
+
 }}
+
