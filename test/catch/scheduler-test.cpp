@@ -8,7 +8,7 @@
 #include <vector>
 
 using namespace embr::ux::scheduler;
-using namespace estd::chrono_literals;
+using namespace std::chrono_literals;
 
 namespace {
 

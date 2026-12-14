@@ -4,7 +4,7 @@
 #include <catch2/catch_all.hpp>
 
 using namespace embr::ux::animator;
-using namespace estd::chrono_literals;
+using namespace std::chrono_literals;
 
 namespace {
 
