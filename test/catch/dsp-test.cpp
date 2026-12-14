@@ -81,10 +81,11 @@ TEST_CASE("dsp")
     }
     SECTION("1d")
     {
-        dsp::matrix<uint8_t, 3> v{ 1, 2, 3 };
+        using matrix = dsp::matrix<uint8_t, 3>;
+        matrix v{ 1, 2, 3 }, v2{ 4, 5, 6 };
         const auto& cv = v;
 
-        static_assert(dsp::matrix<uint8_t, 3>::size() == 3);
+        static_assert(matrix::size() == 3);
 
         REQUIRE(v[0] == 1);
         REQUIRE(cv[2] == 3);
@@ -92,6 +93,8 @@ TEST_CASE("dsp")
         v[1] = 200;
 
         REQUIRE(cv[1] == 200);
+
+        //REQUIRE(v2 - v == matrix{ 3, 3, 3 });
     }
     SECTION("2d")
     {

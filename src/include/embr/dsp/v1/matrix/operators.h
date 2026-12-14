@@ -51,4 +51,24 @@ constexpr matrix<decltype(T{} * U{}), R> operator*(
     return result;
 }
 
+
+template <class T1, class T2, size_t N>
+constexpr bool operator==(const matrix<T1, N>& lhs, const matrix<T2, N>& rhs)
+{
+    for(size_t i = 0; i < N; ++i)
+        if(lhs[i] != rhs[i])    return false;
+
+    return true;
+}
+
+template <class T1, class T2, size_t N>
+constexpr bool operator!=(const matrix<T1, N>& lhs, const matrix<T2, N>& rhs)
+{
+    for(size_t i = 0; i < N; ++i)
+        // First element that DOES match means we are !=
+        if(lhs[i] == rhs[i])    return true;
+
+    return false;
+}
+
 }}

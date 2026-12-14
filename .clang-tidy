@@ -1,4 +1,4 @@
-# Malachi clang-tidy convention: core v0.2.0
+# Malachi clang-tidy convention: core v0.2.3
 # Hosted at https://gitlab.com/malachi-linux/useful-scripts.git
 # NOTE: folded block scalar gives me a ton of grief, so not using that form
 Checks:
@@ -48,14 +48,19 @@ Checks:
   - '-*use-trailing-return-type'
   - '-*-braces-around-statements'
   - '-*-avoid-c-arrays'
+  - '-*-isolate-declaration'
+  - '-*-static-accessed-through-instance'
   - '-cppcoreguidelines-pro-bounds-array-to-pointer-decay'
+  - '-cppcoreguidelines-pro-bounds-avoid-unchecked-container-access'
   - '-cppcoreguidelines-pro-type-union-access'
   - '-google-build-using-namespace'
   - '-google-readability-braces-around-statements'
+  - '-misc-use-internal-linkage'
   - '-readability-inconsistent-ifelse-braces'
   - '-readability-named-parameter'
   - '-readability-trailing-comma'
   - '-readability-implicit-bool-conversion'
+  - '-readability-simplify-boolean-expr'
 
   # Const correctness is so great.  Yet, receiving a warning EVERY
   # time is just too much.
@@ -64,3 +69,4 @@ Checks:
   # No thank you
   - '-google-readability-todo'
   - '-readability-qualified-auto'
+  - '-*-non-private-member-variables-in-classes'

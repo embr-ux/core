@@ -1,8 +1,9 @@
 #pragma once
 
-#include <cstddef>
-
 #include "fwd.h"
+
+#include <cstddef>
+#include <utility>
 
 namespace embr::dsp { inline namespace v1 {
 
@@ -61,6 +62,55 @@ struct matrix<T, N>
 
         return *this;
     }
+
+private:
+    // EXPERIMENTAL
+    // to put add/subtract down here at matrix level
+    // CRTP/mixins are not great because aggregate initialization gets borked, and we'd like to keep that
+    template <class T2, class Op, size_type... I>
+    constexpr matrix op_impl(
+        const matrix<T2, N>& rhs,
+        Op op,
+        std::index_sequence<I...>) const
+    {
+        return {{ op(values[I], rhs[I])... }};
+    }
+
+    template <class T2, class Op>
+    EMBR_DSP_INLINE_FLATTEN  constexpr matrix op_impl(const matrix<T2, N>& rhs, Op op) const
+    {
+        return op_impl(rhs, op, std::make_index_sequence<N>{});
+    }
+
+    template <class T2, class Op, size_type... I>
+    constexpr matrix& op_assign_impl(
+        const matrix<T2, N>& rhs,
+        Op op,
+        std::index_sequence<I...>)
+    {
+        (op(values[I], rhs[I]), ...);
+        return *this;
+    }
+
+    template <class T2, class Op>
+    EMBR_DSP_INLINE_FLATTEN constexpr matrix& op_assign_impl(const matrix<T2, N>& rhs, Op op)
+    {
+        return op_assign_impl(rhs, op, std::make_index_sequence<N>{});
+    }
+
+public:
+/*
+    template <class T2>
+    EMBR_DSP_INLINE_FLATTEN constexpr matrix operator-=(const matrix<T2, N>& subtrahend)
+    {
+        return op_assign_impl(subtrahend, [](T lhs, T2 rhs) { return lhs - rhs; });
+    }
+
+    template <class T2>
+    EMBR_DSP_INLINE_FLATTEN constexpr matrix operator-(const matrix<T2, N>& subtrahend) const
+    {
+        return op_impl(subtrahend, [](T lhs, T2 rhs) { return lhs - rhs; });
+    }   */
 };
 
 }}

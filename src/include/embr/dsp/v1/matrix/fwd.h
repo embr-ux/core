@@ -1,5 +1,8 @@
 #pragma once
 
+// 13DEC26 MB DEBT: Getting at AGGRESSIVE_INLINE things, but he will be moving
+#include <embr/dsp/precalc/config.h>
+
 #include <cstddef>
 
 namespace embr::dsp { inline namespace v1 {
