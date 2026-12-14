@@ -52,8 +52,10 @@ constexpr matrix<decltype(T{} * U{}), R> operator*(
 }
 
 
-template <class T1, class T2, size_t N>
-constexpr bool operator==(const matrix<T1, N>& lhs, const matrix<T2, N>& rhs)
+template <class Tag, class T1, class T2, size_t N>
+constexpr bool operator==(
+    const detail::matrix<Tag, T1, N>& lhs,
+    const detail::matrix<Tag, T2, N>& rhs)
 {
     for(size_t i = 0; i < N; ++i)
         if(lhs[i] != rhs[i])    return false;

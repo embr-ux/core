@@ -8,6 +8,22 @@
 
 using namespace embr;
 
+namespace embr::dsp::detail {
+
+// 14DEC26 DEBT: Crude helper, works for Catch2.  Refine it with units_tag (can't remember exact specialization)
+// and put it up as part of operators
+template <class Tag, class T, size_t N>
+std::ostream& operator<<(std::ostream& out, const matrix<Tag, T, N>& m)
+{
+    // 14DEC26 DEBT: String-concat-style-guy WRU?  I've made that helper so many times
+    for(unsigned i = 0; i < N; ++i)
+        out << float(m[i]) << ' ';
+
+    return out;
+}
+
+}
+
 // Exercises every 2D scalar op and verifies every element of every row, guarding
 // the flat walk against being miscompiled.  Scalar comes in through a volatile
 // so the compiler can't constant fold the results
@@ -95,9 +111,9 @@ TEST_CASE("dsp")
         REQUIRE(cv[1] == 200);
 
         v += v2;
-        //v = v - v2;
 
-        //REQUIRE(v2 - v == matrix{ 3, 3, 3 });
+        REQUIRE(v == matrix{ 5, 205, 9 });
+        REQUIRE(v - v2 == matrix{ 1, 200, 3 });
     }
     SECTION("2d")
     {
