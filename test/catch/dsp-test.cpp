@@ -282,3 +282,108 @@ TEST_CASE("dsp")
         }
     }
 }
+
+// What detail::ops asks of its operands: operator[] and a constexpr size()
+namespace {
+
+struct point2
+{
+    int x, y;
+
+    static constexpr std::size_t size() { return 2; }
+    constexpr int& operator[](std::size_t i) { return i == 0 ? x : y; }
+    constexpr const int& operator[](std::size_t i) const { return i == 0 ? x : y; }
+};
+
+struct unsized { int x; int operator[](std::size_t) const { return x; } };
+struct unindexed { static constexpr std::size_t size() { return 1; } };
+
+struct test_tag {};
+using point_ops = dsp::detail::ops<test_tag, int>;
+
+constexpr auto add = [](int lhs, int rhs) { return lhs + rhs; };
+constexpr auto times = [](int lhs, int rhs) { return lhs * rhs; };
+constexpr auto add_assign = [](int& lhs, int rhs) { lhs += rhs; };
+constexpr auto times_assign = [](int& lhs, int rhs) { lhs *= rhs; };
+
+}
+
+TEST_CASE("dsp ops")
+{
+    SECTION("scalar operators on a matrix")
+    {
+        using matrix = dsp::matrix<int, 3>;
+
+        // Each element, not just the last one or the whole matrix
+        REQUIRE(matrix{ 1, 2, 3 } * 2 == matrix{ 2, 4, 6 });
+        REQUIRE(matrix{ 1, 2, 3 } + 10 == matrix{ 11, 12, 13 });
+        REQUIRE(matrix{ 5, 6, 7 } - 1 == matrix{ 4, 5, 6 });
+
+        matrix m{ 1, 2, 3 };
+
+        REQUIRE(&(m *= 2) == &m);
+        REQUIRE(m == matrix{ 2, 4, 6 });
+    }
+    SECTION("matrix with matrix")
+    {
+        using matrix = dsp::matrix<int, 3>;
+
+        REQUIRE(matrix{ 1, 2, 3 } + matrix{ 10, 20, 30 } == matrix{ 11, 22, 33 });
+
+        matrix m{ 1, 2, 3 };
+        m -= matrix{ 1, 1, 1 };
+        REQUIRE(m == matrix{ 0, 1, 2 });
+    }
+    SECTION("concept")
+    {
+        static_assert(dsp::detail::is_fixed_indexable_v<point2>);
+        static_assert(dsp::detail::is_fixed_indexable_v<const point2&>);
+        static_assert(dsp::detail::is_fixed_indexable_v<dsp::matrix<int, 3>>);
+        static_assert(!dsp::detail::is_fixed_indexable_v<int>);
+        static_assert(!dsp::detail::is_fixed_indexable_v<unsized>);
+        static_assert(!dsp::detail::is_fixed_indexable_v<unindexed>);
+
+        static_assert(dsp::detail::fixed_extent_v<point2> == 2);
+        static_assert(dsp::detail::fixed_extent_v<const dsp::matrix<int, 5>&> == 5);
+
+#if __cpp_concepts
+        static_assert(dsp::concepts::FixedIndexable<point2>);
+        static_assert(dsp::concepts::FixedIndexable<dsp::matrix<int, 3>>);
+        static_assert(!dsp::concepts::FixedIndexable<int>);
+        static_assert(!dsp::concepts::FixedIndexable<unsized>);
+        static_assert(!dsp::concepts::FixedIndexable<unindexed>);
+#endif
+    }
+    SECTION("non matrix type")
+    {
+        constexpr point2 lhs{ 1, 2 };
+
+        // Returns the lhs's own type, scalar and element wise
+        constexpr point2 scaled = point_ops::rvalue(lhs, 3, times);
+        static_assert(scaled.x == 3 && scaled.y == 6);
+
+        constexpr point2 sum = point_ops::rvalue(lhs, point2{ 10, 20 }, add);
+        static_assert(sum.x == 11 && sum.y == 22);
+
+        static_assert(std::is_same_v<std::decay_t<decltype(sum)>, point2>);
+
+        constexpr point2 assigned = []
+        {
+            point2 p{ 1, 2 };
+            point_ops::assign(p, 4, times_assign);
+            point_ops::assign(p, point2{ 1, 1 }, add_assign);
+            return p;
+        }();
+        static_assert(assigned.x == 5 && assigned.y == 9);
+
+        int total = 0;
+        point_ops::visit(lhs, [&](int v) { total += v; }, std::make_index_sequence<2>{});
+        REQUIRE(total == 3);
+
+        // First element only
+        int first = 0;
+        point_ops::visit(lhs, [&](int v) { first += v; }, std::make_index_sequence<1>{});
+        REQUIRE(first == 1);
+    }
+}
+
