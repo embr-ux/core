@@ -7,9 +7,14 @@ project(embr-ux-core VERSION 0.1.0 LANGUAGES CXX
 
 include(../tools/cmake/setvars.cmake)
 
-CPMAddPackage("gh:malachi-iot/estdlib@0.8.13-alpha1")
-# Ahead of embr pin used in embr-iot/coap, nabs AGGRESSIVE_INLINE things
-CPMAddPackage("gh:malachi-iot/embr#75ac22cd918b48ad190791f4ae3bdd97d5235ff4")
+CPMAddPackage("gh:malachi-iot/embr@0.4.10-alpha1")
+# 14DEC26 DEBT: Let embr grab estd because it needs slightly-ahead-of-alpha1
+#CPMAddPackage("gh:malachi-iot/estdlib@0.8.13-alpha1")
+
+# Manually specify prelease string, or empty for real release
+estd_add_project_semver()
+
+include(../tools/cmake/version.cmake)
 
 set(INTERFACE_NAME ${PROJECT_NAME})
 

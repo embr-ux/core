@@ -4,5 +4,6 @@ dependencies:
   malachi-iot/estd: "0.8.13-alpha1"
   # Pinned to the embr commit host CMake uses, until the next embr release
   embr-iot/embr:
-    git: https://github.com/malachi-iot/embr.git
-    version: 75ac22cd918b48ad190791f4ae3bdd97d5235ff4
+    #git: https://github.com/malachi-iot/embr.git
+    pre_release: true
+    version: "<=0.4.10"
