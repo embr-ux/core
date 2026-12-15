@@ -62,7 +62,7 @@ struct test_periodic : periodic<sim_clock>
 };
 
 // Reschedules itself once, 700 us after its first poll
-struct test_alarm : alarm<sim_clock>
+struct test_alarm : embr::ux::scheduler::alarm<sim_clock>
 {
     std::vector<time_point> runs;
     std::vector<time_point> next_in_poll;
@@ -76,7 +76,7 @@ struct test_alarm : alarm<sim_clock>
 };
 
 // Repeats drift-free from its due time, 500 us apart, 'count' times in all
-struct test_repeat : alarm<sim_clock>
+struct test_repeat : embr::ux::scheduler::alarm<sim_clock>
 {
     int count = 3;
     std::vector<time_point> runs;
