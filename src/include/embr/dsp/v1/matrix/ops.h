@@ -3,17 +3,14 @@
 #include "fwd.h"
 #include "concepts.h"
 
+#include <type_traits>
 #include <utility>
 
 namespace embr::dsp::detail { inline namespace v1 {
 
-/// Element wise helpers over anything FixedIndexable (see concepts.h): a
-/// matrix, or any type with operator[] and a static constexpr size().  T is the
-/// scalar operand type, and Tag is carried along for the freestanding functions
-/// below, which still take matrix.  The rhs of rvalue/assign is either another
-/// FixedIndexable of the same size, or a scalar T applied to every element.
-/// Overloads are told apart by that rhs alone, so a T which is itself
-/// FixedIndexable is not supported
+/// Element wise helpers over any FixedIndexable V (see concepts.h).  rhs is
+/// either an arithmetic scalar, converted to T and applied to every element, or
+/// a non arithmetic FixedIndexable of the same size
 template <class Tag, class T>
 struct ops
 {
@@ -26,11 +23,9 @@ struct ops
         (op(lhs[I]), ...);
     }
 
-    /// Returns lhs's own type, so a matrix yields a matrix and any other
-    /// FixedIndexable yields itself.  Built with V{ op(lhs[I], rhs[I])... }, so
-    /// V must be constructible from one value per element
+    /// Returns V, built as V{ op(...)... }, so V needs one value per element
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        std::enable_if_t<is_fixed_indexable_v<RHS>, int> = 0, size_t... I>
+        std::enable_if_t<!std::is_arithmetic_v<RHS>, int> = 0, size_t... I>
     constexpr V static rvalue(
         const V& lhs,
         const RHS& rhs,
@@ -41,7 +36,7 @@ struct ops
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        std::enable_if_t<is_fixed_indexable_v<RHS>, int> = 0>
+        std::enable_if_t<!std::is_arithmetic_v<RHS>, int> = 0>
     EMBR_DSP_INLINE_FLATTEN  constexpr static V rvalue(
         const V& lhs,
         const RHS& rhs, Op op)
@@ -49,25 +44,28 @@ struct ops
         return rvalue(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class Op, size_t... I>
+    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
+        std::enable_if_t<std::is_arithmetic_v<S>, int> = 0, size_t... I>
     constexpr static V rvalue(
         const V& lhs,
-        const T rhs,
+        const S rhs,
         Op op,
         std::index_sequence<I...>)
     {
-        return V{ op(lhs[I], rhs)... };
+        const T s = T(rhs);
+        return V{ op(lhs[I], s)... };
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class Op>
+    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
+        std::enable_if_t<std::is_arithmetic_v<S>, int> = 0>
     EMBR_DSP_INLINE_FLATTEN static constexpr V rvalue(
-        const V& lhs, const T rhs, Op op)
+        const V& lhs, const S rhs, Op op)
     {
         return rvalue(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        std::enable_if_t<is_fixed_indexable_v<RHS>, int> = 0, size_t... I>
+        std::enable_if_t<!std::is_arithmetic_v<RHS>, int> = 0, size_t... I>
     constexpr static V& assign(
         V& lhs,
         const RHS& rhs,
@@ -79,7 +77,7 @@ struct ops
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        std::enable_if_t<is_fixed_indexable_v<RHS>, int> = 0>
+        std::enable_if_t<!std::is_arithmetic_v<RHS>, int> = 0>
     EMBR_DSP_INLINE_FLATTEN constexpr static V& assign(
         V& lhs,
         const RHS& rhs, Op op)
@@ -87,20 +85,23 @@ struct ops
         return assign(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class Op, size_t... I>
+    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
+        std::enable_if_t<std::is_arithmetic_v<S>, int> = 0, size_t... I>
     constexpr static V& assign(
         V& lhs,
-        const T rhs,
+        const S rhs,
         Op op,
         std::index_sequence<I...>)
     {
-        (op(lhs[I], rhs), ...);
+        const T s = T(rhs);
+        (op(lhs[I], s), ...);
         return lhs;
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class Op>
+    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
+        std::enable_if_t<std::is_arithmetic_v<S>, int> = 0>
     EMBR_DSP_INLINE_FLATTEN static constexpr V& assign(
-        V& lhs, const T rhs, Op op)
+        V& lhs, const S rhs, Op op)
     {
         return assign(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
     }

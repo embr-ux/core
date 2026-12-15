@@ -334,6 +334,30 @@ TEST_CASE("dsp ops")
         m -= matrix{ 1, 1, 1 };
         REQUIRE(m == matrix{ 0, 1, 2 });
     }
+    SECTION("narrow matrix with int scalar")
+    {
+        // An int literal is converted to T, not mistaken for an element wise rhs
+        using matrix16 = dsp::matrix<int16_t, 2>;
+
+        REQUIRE(matrix16{ 100, -200 } * 2 == matrix16{ 200, -400 });
+        REQUIRE(matrix16{ 100, -200 } + 1 == matrix16{ 101, -199 });
+
+        matrix16 m{ 100, -200 };
+        REQUIRE(&(m *= 3) == &m);
+        REQUIRE(m == matrix16{ 300, -600 });
+        m -= 1;
+        REQUIRE(m == matrix16{ 299, -601 });
+
+        // Scalar is converted to uint8_t before use, see DEBT on wrap vs clamp
+        using matrix8 = dsp::matrix<uint8_t, 2>;
+
+        REQUIRE(matrix8{ 200, 100 } * 2 == matrix8{ 144, 200 });
+        matrix8 v{ 10, 20 };
+        v *= 2;
+        REQUIRE(v == matrix8{ 20, 40 });
+        v += 257;
+        REQUIRE(v == matrix8{ 21, 41 });
+    }
     SECTION("concept")
     {
         static_assert(dsp::detail::is_fixed_indexable_v<point2>);
@@ -375,6 +399,18 @@ TEST_CASE("dsp ops")
             return p;
         }();
         static_assert(assigned.x == 5 && assigned.y == 9);
+
+        // Non int arithmetic scalars convert to int
+        constexpr point2 scaled8 = point_ops::rvalue(lhs, uint8_t(3), times);
+        static_assert(scaled8.x == 3 && scaled8.y == 6);
+
+        constexpr point2 assigned16 = []
+        {
+            point2 p{ 1, 2 };
+            point_ops::assign(p, int16_t(5), add_assign);
+            return p;
+        }();
+        static_assert(assigned16.x == 6 && assigned16.y == 7);
 
         int total = 0;
         point_ops::visit(lhs, [&](int v) { total += v; }, std::make_index_sequence<2>{});
