@@ -10,20 +10,16 @@ namespace embr::dsp {
 
 namespace detail { inline namespace v1 {
 
-/// 1D: N way column vector backed by a plain T[N] array.  Operators return
-/// matrix_derived_t<Tag, T, N>, so a type deriving from this can be returned
-/// by tagging it (see fwd.h)
+/// 1D: N way column vector backed by a plain T[N] array.  No operator
+/// mixins here; each leaf type lists them with itself as Derived
 template <class Tag, class T, size_t N>
-struct matrix<Tag, T, N> :
-    mixins::assign_ops<matrix_derived_t<Tag, T, N>, T, N>,
-    mixins::rvalue_ops<matrix_derived_t<Tag, T, N>, T, N>
+struct matrix<Tag, T, N>
 {
     static_assert(N > 0, "matrix dims must be non zero");
 
     using value_type = T;
     using size_type = size_t;
     using this_type = matrix;
-    using derived_type = matrix_derived_t<Tag, T, N>;
     using tag = Tag;
 
     // Public for direct element access
@@ -52,8 +48,11 @@ struct matrix<Tag, T, N> :
 inline namespace v1 {
 
 /// 1D: N way column vector backed by a plain T[N] array
-template <class T, std::size_t N>
-struct matrix<T, N> : detail::v1::matrix<void, T, N>
+template <class T, size_t N>
+struct matrix<T, N> :
+    detail::v1::matrix<void, T, N>,
+    mixins::assign_ops<matrix<T, N>, T, N>,
+    mixins::rvalue_ops<matrix<T, N>, T, N>
 {
     using base_type = detail::v1::matrix<void, T, N>;
     using base_type::base_type;

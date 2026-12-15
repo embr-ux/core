@@ -258,10 +258,11 @@ TEST_CASE("math: fixed_point")
         static_assert(dsp::detail::is_arithmetic_like_v<fp>);
 
         const vec2 v{ to_fp(1.5), to_fp(-2) };
+        const vec2 r = v * to_fp(2);
 
-        // Indexed, as the result is detail::matrix rather than vec2
-        REQUIRE((v * to_fp(2))[0] == to_fp(3));
-        REQUIRE((v * to_fp(2))[1] == to_fp(-4));
+        static_assert(std::is_same_v<decltype(v * to_fp(2)), vec2>);
+        REQUIRE(r[0] == to_fp(3));
+        REQUIRE(r[1] == to_fp(-4));
 
         vec2 m{ to_fp(1.5), to_fp(-2) };
         m *= to_fp(.5);

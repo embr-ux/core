@@ -12,17 +12,6 @@ namespace detail { inline namespace v1 {
 template <class Tag, class T, size_t... dims>
 struct matrix;
 
-/// Names the type that a tagged matrix's operators return.  Specialize on a
-/// Tag to have them return a type derived from matrix<Tag, T, dims...>
-template <class Tag, class T, size_t... dims>
-struct matrix_derived
-{
-    using type = matrix<Tag, T, dims...>;
-};
-
-template <class Tag, class T, size_t... dims>
-using matrix_derived_t = typename matrix_derived<Tag, T, dims...>::type;
-
 }}
 
 inline namespace v1 {

@@ -311,24 +311,13 @@ constexpr auto times_assign = [](int& lhs, int rhs) { lhs *= rhs; };
 namespace {
 
 struct pair_tag {};
-template <class T> struct tagged_pair;
 
-}
-
-namespace embr::dsp::detail { inline namespace v1 {
-
+// Leaf type over a tagged matrix, listing the mixins itself
 template <class T>
-struct matrix_derived<pair_tag, T, 2>
-{
-    using type = tagged_pair<T>;
-};
-
-}}
-
-namespace {
-
-template <class T>
-struct tagged_pair : dsp::detail::matrix<pair_tag, T, 2>
+struct tagged_pair :
+    dsp::detail::matrix<pair_tag, T, 2>,
+    dsp::mixins::assign_ops<tagged_pair<T>, T, 2>,
+    dsp::mixins::rvalue_ops<tagged_pair<T>, T, 2>
 {
     using base_type = dsp::detail::matrix<pair_tag, T, 2>;
     using base_type::base_type;
@@ -393,7 +382,7 @@ TEST_CASE("dsp ops")
         v += 257;
         REQUIRE(v == matrix8{ 21, 41 });
     }
-    SECTION("tagged matrix returns its derived type")
+    SECTION("leaf type over a tagged matrix returns itself")
     {
         using tagged = tagged_pair<int>;
 
