@@ -32,6 +32,7 @@ struct size_tag {};
 namespace internal {
 
 // Deduces N from a public extent<std::size_t, N, size_tag> base
+// DEBT: private or ambiguous size_tag bases are silently skipped
 template <std::size_t N>
 extent<std::size_t, N, size_tag> size_extent_base(const extent<std::size_t, N, size_tag>*);
 
