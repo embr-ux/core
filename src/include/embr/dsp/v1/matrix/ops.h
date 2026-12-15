@@ -21,6 +21,8 @@ struct ops
     using when_indexable = when_arithmetic<S, false>;
 
     // One index per element of V, from its static size()
+    // Not lhs.size(): before c++23 (P2280) a reference parameter can't be used
+    // in a constant expression, even to call a static size()
     template <class V>
     using indices = std::make_index_sequence<std::remove_cv_t<std::remove_reference_t<V>>::size()>;
 
