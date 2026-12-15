@@ -23,10 +23,10 @@ template <class Derived, class T, unsigned N>
 class assign_ops<Derived, T, N>
 {
     template <class Arg, class Op>
-    constexpr Derived& assign(Arg&& arg, Op op)
+    constexpr Derived& assign(Arg&& arg, Op&& op)
     {
         Derived& d = *static_cast<Derived*>(this);
-        detail::ops<T>::assign(d, std::forward<Arg>(arg), op);
+        detail::ops<T>::assign(d, std::forward<Arg>(arg), std::forward<Op>(op));
         return d;
     }
 
@@ -66,10 +66,13 @@ class rvalue_ops<Derived, T, N>
 {
     constexpr const Derived& d() const { return *static_cast<const Derived*>(this); }
 
+    // Converts each op result back to T, so narrow T builds without a narrowing
+    // error.  rhs is generic since it's either a scalar or an rhs element
     template <class Arg, class Op>
-    constexpr Derived rvalue(Arg&& arg, Op op) const
+    constexpr Derived rvalue(Arg&& arg, Op&& op) const
     {
-        return detail::ops<T>::rvalue(d(), std::forward<Arg>(arg), op);
+        return detail::ops<T>::rvalue(d(), std::forward<Arg>(arg),
+            [op = std::forward<Op>(op)](const T& lhs, const auto& rhs) { return T(op(lhs, rhs)); });
     }
 
 public:

@@ -370,6 +370,9 @@ TEST_CASE("dsp ops")
         REQUIRE(matrix16{ 100, -200 } * 2 == matrix16{ 200, -400 });
         REQUIRE(matrix16{ 100, -200 } + 1 == matrix16{ 101, -199 });
 
+        // Mixin converts each result back to T, after applying the scalar as is
+        REQUIRE(matrix16{ 100, -200 } * 2.5 == matrix16{ 250, -500 });
+
         matrix16 m{ 100, -200 };
         REQUIRE(&(m *= 3) == &m);
         REQUIRE(m == matrix16{ 300, -600 });
@@ -444,7 +447,13 @@ TEST_CASE("dsp ops")
         }();
         static_assert(assigned.x == 5 && assigned.y == 9);
 
-        // Non int arithmetic scalars convert to int
+        // No conversion to T inside ops: the scalar reaches op as is (the
+        // mixins add that), so a narrowing op result here is the caller's to cast
+        constexpr point2 scaled_half = point_ops::rvalue(point2{ 2, 3 }, 1.5,
+            [](int v, double s) { return int(v * s); });
+        static_assert(scaled_half.x == 3 && scaled_half.y == 4);
+
+        // Non int arithmetic scalars convert to int via op's parameters
         constexpr point2 scaled8 = point_ops::rvalue(lhs, uint8_t(3), times);
         static_assert(scaled8.x == 3 && scaled8.y == 6);
 
