@@ -373,6 +373,10 @@ TEST_CASE("dsp ops")
         // Mixin converts each result back to T, after applying the scalar as is
         REQUIRE(matrix16{ 100, -200 } * 2.5 == matrix16{ 250, -500 });
 
+        matrix16 h{ 100, -200 };
+        h *= 2.5;
+        REQUIRE(h == matrix16{ 250, -500 });
+
         matrix16 m{ 100, -200 };
         REQUIRE(&(m *= 3) == &m);
         REQUIRE(m == matrix16{ 300, -600 });
