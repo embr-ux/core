@@ -12,8 +12,8 @@
 #include <utility>
 
 // Duck typed contract, a real concept under c++20 via ESTD_CPP_CONCEPT.  Under
-// c++17 the concept is not compiled, so detail::ops also static_asserts the
-// same thing through detail::is_fixed_indexable
+// c++17 the concept is not compiled; detail::is_fixed_indexable detects the
+// same thing for SFINAE
 //
 //  FixedIndexable: 'v[i]' with a std::size_t i
 //                  'static constexpr size()', usable in a constant expression
@@ -34,8 +34,7 @@ struct is_fixed_indexable<V, std::void_t<
 template <class V>
 constexpr bool is_fixed_indexable_v = is_fixed_indexable<std::remove_reference_t<V>>::value;
 
-/// Compile time element count of a FixedIndexable.  0 for anything else, so
-/// the static_asserts which say what is wrong are the first errors
+/// Compile time element count of a FixedIndexable.  0 for anything else
 template <class V, bool = is_fixed_indexable<V>::value>
 struct fixed_extent : std::integral_constant<std::size_t, 0> {};
 

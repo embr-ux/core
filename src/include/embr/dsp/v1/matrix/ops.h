@@ -23,9 +23,6 @@ struct ops
         Op op,
         std::index_sequence<I...>)
     {
-        static_assert(is_fixed_indexable_v<V>, "visit needs operator[] and a constexpr size()");
-        static_assert(fixed_extent_v<V> >= sizeof...(I), "visit past the end of lhs");
-
         (op(lhs[I]), ...);
     }
 
@@ -40,10 +37,6 @@ struct ops
         Op op,
         std::index_sequence<I...>)
     {
-        static_assert(is_fixed_indexable_v<V>, "rvalue needs operator[] and a constexpr size()");
-        static_assert(fixed_extent_v<V> == sizeof...(I) && fixed_extent_v<RHS> == sizeof...(I),
-            "rvalue operands must be the same size");
-
         return V{ op(lhs[I], rhs[I])... };
     }
 
@@ -63,9 +56,6 @@ struct ops
         Op op,
         std::index_sequence<I...>)
     {
-        static_assert(is_fixed_indexable_v<V>, "rvalue needs operator[] and a constexpr size()");
-        static_assert(fixed_extent_v<V> == sizeof...(I), "rvalue index pack must cover lhs");
-
         return V{ op(lhs[I], rhs)... };
     }
 
@@ -84,10 +74,6 @@ struct ops
         Op op,
         std::index_sequence<I...>)
     {
-        static_assert(is_fixed_indexable_v<V>, "assign needs operator[] and a constexpr size()");
-        static_assert(fixed_extent_v<V> == sizeof...(I) && fixed_extent_v<RHS> == sizeof...(I),
-            "assign operands must be the same size");
-
         (op(lhs[I], rhs[I]), ...);
         return lhs;
     }
@@ -108,9 +94,6 @@ struct ops
         Op op,
         std::index_sequence<I...>)
     {
-        static_assert(is_fixed_indexable_v<V>, "assign needs operator[] and a constexpr size()");
-        static_assert(fixed_extent_v<V> == sizeof...(I), "assign index pack must cover lhs");
-
         (op(lhs[I], rhs), ...);
         return lhs;
     }
