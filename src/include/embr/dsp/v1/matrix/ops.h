@@ -3,19 +3,25 @@
 #include "fwd.h"
 #include "concepts.h"
 
+#include <embr/dsp/v1/fwd.h>
+
 #include <type_traits>
 #include <utility>
 
 namespace embr::dsp::detail { inline namespace v1 {
 
+// DEBT: stopgap until a robust arithmetic-like trait
+template <class S>
+constexpr bool is_arithmetic_like_v = std::is_arithmetic_v<S> || is_fixed_point<S>::value;
+
 /// Element wise helpers over any FixedIndexable V (see concepts.h).  rhs is
-/// either an arithmetic scalar, applied to every element as is, or a non
-/// arithmetic FixedIndexable of the same size.  No conversion to T is done here
+/// either an arithmetic-like scalar, applied to every element as is, or else a
+/// FixedIndexable of the same size.  No conversion to T is done here
 template <class T>
 struct ops
 {
     template <class S, bool yes = true>
-    using when_arithmetic = std::enable_if_t<std::is_arithmetic_v<S> == yes, int>;
+    using when_arithmetic = std::enable_if_t<is_arithmetic_like_v<S> == yes, int>;
 
     template <class S>
     using when_indexable = when_arithmetic<S, false>;
@@ -46,7 +52,7 @@ struct ops
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        std::enable_if_t<!std::is_arithmetic_v<RHS>, int> = 0>
+        when_indexable<RHS> = 0>
     EMBR_DSP_INLINE_FLATTEN  constexpr static V rvalue(
         const V& lhs,
         const RHS& rhs, Op&& op)
@@ -74,7 +80,7 @@ struct ops
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        std::enable_if_t<!std::is_arithmetic_v<RHS>, int> = 0, size_t... I>
+        when_indexable<RHS> = 0, size_t... I>
     constexpr static void assign(
         V& lhs,
         const RHS& rhs,
@@ -85,7 +91,7 @@ struct ops
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        std::enable_if_t<!std::is_arithmetic_v<RHS>, int> = 0>
+        when_indexable<RHS> = 0>
     EMBR_DSP_INLINE_FLATTEN constexpr static void assign(
         V& lhs,
         const RHS& rhs, Op&& op)
