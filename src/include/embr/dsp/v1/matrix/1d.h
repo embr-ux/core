@@ -29,7 +29,7 @@ struct matrix<Tag, T, N> :
     using this_type = matrix;
     using tag = Tag;
 
-    // Public so that we remain an aggregate
+    // Public for direct element access
     value_type values[N];
 
     static constexpr size_type size() { return N; }
@@ -60,59 +60,8 @@ struct matrix<Tag, T, N> :
         return *this;
     }
 
-private:
-    // EXPERIMENTAL
-    // to put add/subtract down here at matrix level
-    // CRTP/mixins are not great because aggregate initialization gets borked, and we'd like to keep that
-    template <class T2, class Op, size_type... I>
-    constexpr this_type op_impl(
-        const matrix<Tag, T2, N>& rhs,
-        Op op,
-        std::index_sequence<I...>) const
-    {
-        return {{ op(values[I], rhs[I])... }};
-    }
-
-    template <class T2, class Op>
-    EMBR_DSP_INLINE_FLATTEN  constexpr this_type op_impl(const matrix<Tag, T2, N>& rhs, Op op) const
-    {
-        return op_impl(rhs, op, std::make_index_sequence<N>{});
-    }
-
-    template <class T2, class Op, size_type... I>
-    constexpr this_type& op_assign_impl(
-        const matrix<Tag, T2, N>& rhs,
-        Op op,
-        std::index_sequence<I...>)
-    {
-        (op(values[I], rhs[I]), ...);
-        return *this;
-    }
-
-    template <class T2, class Op>
-    EMBR_DSP_INLINE_FLATTEN constexpr this_type& op_assign_impl(const matrix<Tag, T2, N>& rhs, Op op)
-    {
-        return op_assign_impl(rhs, op, std::make_index_sequence<N>{});
-    }
-
-public:
-/*
-    template <class T2>
-    EMBR_DSP_INLINE_FLATTEN constexpr matrix operator-=(const matrix<T2, N>& subtrahend)
-    {
-        return op_assign_impl(subtrahend, [](T lhs, T2 rhs) { return lhs - rhs; });
-    }
-
-    template <class T2>
-    EMBR_DSP_INLINE_FLATTEN constexpr matrix operator-(const matrix<T2, N>& subtrahend) const
-    {
-        return op_impl(subtrahend, [](T lhs, T2 rhs) { return lhs - rhs; });
-    }   */
-
     matrix() = default;
     matrix(const matrix&) = default;
-
-    //constexpr matrix(std::initializer_list<value_type> v) {}
 
     template <
         typename... Args,
