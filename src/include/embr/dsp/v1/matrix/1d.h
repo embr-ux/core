@@ -10,23 +10,20 @@ namespace embr::dsp {
 
 namespace detail { inline namespace v1 {
 
-// EXPERIMENTAL
-// Tag helps us filter things down the line while still retaining sensible this_type on operators
-// For example, gl::point can extend from matrix<point_tag> and then always permit a converting constructor
-template <class Tag, class T, size_t... dims>
-struct matrix;
-
-/// 1D: N way column vector backed by a plain T[N] array
+/// 1D: N way column vector backed by a plain T[N] array.  Operators return
+/// matrix_derived_t<Tag, T, N>, so a type deriving from this can be returned
+/// by tagging it (see fwd.h)
 template <class Tag, class T, size_t N>
 struct matrix<Tag, T, N> :
-    mixins::assign_ops<matrix<Tag, T, N>, T, N>,
-    mixins::rvalue_ops<matrix<Tag, T, N>, T, N>
+    mixins::assign_ops<matrix_derived_t<Tag, T, N>, T, N>,
+    mixins::rvalue_ops<matrix_derived_t<Tag, T, N>, T, N>
 {
     static_assert(N > 0, "matrix dims must be non zero");
 
     using value_type = T;
     using size_type = size_t;
     using this_type = matrix;
+    using derived_type = matrix_derived_t<Tag, T, N>;
     using tag = Tag;
 
     // Public for direct element access
@@ -44,20 +41,20 @@ struct matrix<Tag, T, N> :
     // Scalar is taken by value so it isn't reloaded per element, and so that
     // aliasing like v *= v[0] uses the original value throughout
 
-    constexpr this_type& operator*=(value_type s)
+    constexpr derived_type& operator*=(value_type s)
     {
         for(size_type i = 0; i < N; ++i)
             values[i] *= s;
 
-        return *this;
+        return static_cast<derived_type&>(*this);
     }
 
-    constexpr this_type& operator/=(value_type s)
+    constexpr derived_type& operator/=(value_type s)
     {
         for(size_type i = 0; i < N; ++i)
             values[i] /= s;
 
-        return *this;
+        return static_cast<derived_type&>(*this);
     }
 
     matrix() = default;

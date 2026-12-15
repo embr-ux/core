@@ -33,7 +33,7 @@ struct ops
         (op(lhs[I]), ...);
     }
 
-    /// Returns V, built as V{ op(...)... }, so V needs one value per element
+    /// Returns V, built as V{ T(op(...))... }, so V needs one T per element
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
         when_indexable<RHS> = 0, size_t... I>
     constexpr V static rvalue(
@@ -42,7 +42,7 @@ struct ops
         Op op,
         std::index_sequence<I...>)
     {
-        return V{ op(lhs[I], rhs[I])... };
+        return V{ T(op(lhs[I], rhs[I]))... };
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
@@ -63,7 +63,7 @@ struct ops
         std::index_sequence<I...>)
     {
         const T s = T(rhs);
-        return V{ op(lhs[I], s)... };
+        return V{ T(op(lhs[I], s))... };
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,

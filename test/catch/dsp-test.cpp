@@ -308,6 +308,34 @@ constexpr auto times_assign = [](int& lhs, int rhs) { lhs *= rhs; };
 
 }
 
+namespace {
+
+struct pair_tag {};
+template <class T> struct tagged_pair;
+
+}
+
+namespace embr::dsp::detail { inline namespace v1 {
+
+template <class T>
+struct matrix_derived<pair_tag, T, 2>
+{
+    using type = tagged_pair<T>;
+};
+
+}}
+
+namespace {
+
+template <class T>
+struct tagged_pair : dsp::detail::matrix<pair_tag, T, 2>
+{
+    using base_type = dsp::detail::matrix<pair_tag, T, 2>;
+    using base_type::base_type;
+};
+
+}
+
 TEST_CASE("dsp ops")
 {
     SECTION("scalar operators on a matrix")
@@ -357,6 +385,25 @@ TEST_CASE("dsp ops")
         REQUIRE(v == matrix8{ 20, 40 });
         v += 257;
         REQUIRE(v == matrix8{ 21, 41 });
+    }
+    SECTION("tagged matrix returns its derived type")
+    {
+        using tagged = tagged_pair<int>;
+
+        constexpr tagged lhs{ 1, 2 };
+
+        static_assert(std::is_same_v<decltype(lhs + lhs), tagged>);
+        static_assert(std::is_same_v<decltype(lhs * 3), tagged>);
+        static_assert(lhs + tagged{ 10, 20 } == tagged{ 11, 22 });
+        static_assert(lhs * 3 == tagged{ 3, 6 });
+
+        tagged m{ 1, 2 };
+
+        static_assert(std::is_same_v<decltype(m += lhs), tagged&>);
+        static_assert(std::is_same_v<decltype(m *= 2), tagged&>);
+        REQUIRE(&(m += lhs) == &m);
+        REQUIRE(&(m *= 2) == &m);
+        REQUIRE(m == tagged{ 4, 8 });
     }
     SECTION("concept")
     {

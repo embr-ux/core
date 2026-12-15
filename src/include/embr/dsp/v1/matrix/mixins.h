@@ -22,9 +22,6 @@ class rvalue_ops
 template <class Derived, class T, unsigned N>
 class assign_ops<Derived, T, N>
 {
-    constexpr Derived& d() { return *static_cast<Derived*>(this); }
-    constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
-
     template <class Arg, class Op>
     constexpr Derived& assign(Arg&& arg, Op op)
     {
@@ -67,39 +64,38 @@ public:
 template <class Derived, class T, unsigned N>
 class rvalue_ops<Derived, T, N>
 {
-    constexpr Derived& d() { return *static_cast<Derived*>(this); }
-    constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
+    constexpr const Derived& d() const { return *static_cast<const Derived*>(this); }
 
     template <class Arg, class Op>
-    constexpr Derived rvalue(Arg&& arg, Op op)
+    constexpr Derived rvalue(Arg&& arg, Op op) const
     {
         return detail::ops<T>::rvalue(d(), std::forward<Arg>(arg), op);
     }
 
 public:
     template <class Arg>
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator*(Arg&& addend)
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator*(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs * rhs; });
     }
 
     template <class Arg>
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator/(Arg&& addend)
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator/(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs / rhs; });
     }
 
     template <class Arg>
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator+(Arg&& addend)
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator+(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs + rhs; });
     }
 
     template <class Arg>
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator-(Arg&& subtrahend)
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator-(Arg&& subtrahend) const
     {
         return rvalue(std::forward<Arg>(subtrahend),
             [](const T& lhs, const auto& rhs) { return lhs - rhs; });
