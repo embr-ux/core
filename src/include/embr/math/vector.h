@@ -1,7 +1,7 @@
 #pragma once
 
-// N way vector helpers on top of embr::dsp::matrix, which has the
-// container and the products but no element wise or vector operations
+// N way vector helpers on top of embr::dsp::matrix, whose mixins give the
+// element wise operators
 
 #include "fwd.h"
 #include "../dsp/v1/matrix.h"
@@ -19,6 +19,8 @@ namespace detail {
 
 // Index packs rather than loops, so each operation compiles to the same
 // straight line code as writing it out for N
+
+// Obsolete since the mixins' + and -, kept as a clean reference
 
 template <class T, std::size_t N, std::size_t... I>
 EMBR_MATH_INLINE constexpr vector<T, N> add(const vector<T, N>& a, const vector<T, N>& b, std::index_sequence<I...>)
@@ -39,18 +41,6 @@ EMBR_MATH_INLINE constexpr T dot(const vector<T, N>& a, const vector<T, N>& b, s
     return (... + (a[I] * b[I]));
 }
 
-}
-
-template <class T, std::size_t N>
-EMBR_MATH_INLINE_FLATTEN constexpr vector<T, N> operator+(const vector<T, N>& a, const vector<T, N>& b)
-{
-    return detail::add(a, b, std::make_index_sequence<N>{});
-}
-
-template <class T, std::size_t N>
-EMBR_MATH_INLINE_FLATTEN constexpr vector<T, N> operator-(const vector<T, N>& a, const vector<T, N>& b)
-{
-    return detail::subtract(a, b, std::make_index_sequence<N>{});
 }
 
 template <class T, std::size_t N>

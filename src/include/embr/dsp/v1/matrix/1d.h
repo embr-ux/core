@@ -51,8 +51,7 @@ inline namespace v1 {
 template <class T, size_t N>
 struct matrix<T, N> :
     detail::v1::matrix<void, T, N>,
-    mixins::assign_ops<matrix<T, N>, T, N>,
-    mixins::rvalue_ops<matrix<T, N>, T, N>
+    mixins::matrix<matrix<T, N>, T, N>
 {
     using base_type = detail::v1::matrix<void, T, N>;
     using base_type::base_type;

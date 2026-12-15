@@ -25,10 +25,6 @@ constexpr fp to_fp(double v) { return fp::from(v); }
 
 TEST_CASE("math")
 {
-    // vector is embr::dsp's type, so argument dependent lookup won't find these
-    using math::operator+;
-    using math::operator-;
-
     SECTION("vector")
     {
         static_assert(std::is_same_v<math::vector<float, 3>, dsp::matrix<float, 3>>);
@@ -154,9 +150,6 @@ TEST_CASE("math")
 
 TEST_CASE("math: fixed_point")
 {
-    using math::operator+;
-    using math::operator-;
-
     using fp4 = dsp::fixed_point<4, 4, dsp::FP_SIGNED>;
     using vec2 = math::vector<fp, 2>;
     using vec3 = math::vector<fp, 3>;

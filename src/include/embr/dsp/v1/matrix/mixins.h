@@ -105,5 +105,12 @@ public:
     }
 };
 
+/// Both of the above, for a 1D matrix-like Derived
+template <class Derived, class T, size_t N>
+struct matrix :
+    assign_ops<Derived, T, N>,
+    rvalue_ops<Derived, T, N>
+{
+};
 
 }}  // namespace embr::dsp::mixins::inline v1
