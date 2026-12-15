@@ -35,7 +35,4 @@ struct extent<v, Tag, true>
     constexpr value_type value() const { return v_; }
 };
 
-/// Tags an element count extent
-struct size_tag {};
-
 }
