@@ -298,8 +298,7 @@ struct point2
 struct unsized { int x; int operator[](std::size_t) const { return x; } };
 struct unindexed { static constexpr std::size_t size() { return 1; } };
 
-struct test_tag {};
-using point_ops = dsp::detail::ops<test_tag, int>;
+using point_ops = dsp::detail::ops<int>;
 
 constexpr auto add = [](int lhs, int rhs) { return lhs + rhs; };
 constexpr auto times = [](int lhs, int rhs) { return lhs * rhs; };

@@ -25,33 +25,41 @@ class assign_ops<Derived, T, N>
     constexpr Derived& d() { return *static_cast<Derived*>(this); }
     constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
 
+    template <class Arg, class Op>
+    constexpr Derived& assign(Arg&& arg, Op op)
+    {
+        Derived& d = *static_cast<Derived*>(this);
+        detail::ops<T>::assign(d, std::forward<Arg>(arg), op);
+        return d;
+    }
+
 public:
     template <class Arg>
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator*=(Arg&& addend)
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator*=(Arg&& arg)
     {
         // 14DEC26 MB DEBT: I think we need to consider a clamp operation here sometimes
-        return assign(d(), std::forward<Arg>(addend),
+        return assign(std::forward<Arg>(arg),
             [](T& lhs, const auto& rhs) { lhs *= rhs; });
     }
 
     template <class Arg>
-    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator/=(Arg&& addend)
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator/=(Arg&& arg)
     {
-        return assign(d(), std::forward<Arg>(addend),
+        return assign(std::forward<Arg>(arg),
             [](T& lhs, const auto& rhs) { lhs /= rhs; });
     }
 
     template <class Arg>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(Arg&& addend)
     {
-        return assign(d(), std::forward<Arg>(addend),
+        return assign(std::forward<Arg>(addend),
             [](T& lhs, const auto& rhs) { lhs += rhs; });
     }
 
     template <class Arg>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(Arg&& subtrahend)
     {
-        return assign(d(), std::forward<Arg>(subtrahend),
+        return assign(std::forward<Arg>(subtrahend),
             [](T& lhs, const auto& rhs) { lhs -= rhs; });
     }
 };
@@ -62,25 +70,38 @@ class rvalue_ops<Derived, T, N>
     constexpr Derived& d() { return *static_cast<Derived*>(this); }
     constexpr Derived& d() const { return *static_cast<const Derived*>(this); }
 
+    template <class Arg, class Op>
+    constexpr Derived rvalue(Arg&& arg, Op op)
+    {
+        return detail::ops<T>::rvalue(d(), std::forward<Arg>(arg), op);
+    }
+
 public:
     template <class Arg>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived operator*(Arg&& addend)
     {
-        return rvalue(d(), std::forward<Arg>(addend),
+        return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs * rhs; });
+    }
+
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived operator/(Arg&& addend)
+    {
+        return rvalue(std::forward<Arg>(addend),
+            [](const T& lhs, const auto& rhs) { return lhs / rhs; });
     }
 
     template <class Arg>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived operator+(Arg&& addend)
     {
-        return rvalue(d(), std::forward<Arg>(addend),
+        return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs + rhs; });
     }
 
     template <class Arg>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived operator-(Arg&& subtrahend)
     {
-        return rvalue(d(), std::forward<Arg>(subtrahend),
+        return rvalue(std::forward<Arg>(subtrahend),
             [](const T& lhs, const auto& rhs) { return lhs - rhs; });
     }
 };
