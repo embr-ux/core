@@ -3,6 +3,8 @@
 #include "fwd.h"
 #include "concepts.h"
 
+#include <embr/ux/detail/extent.h>
+
 #include <type_traits>
 #include <utility>
 
@@ -19,6 +21,10 @@ struct ops
 
     template <class S>
     using when_indexable = when_arithmetic<S, false>;
+
+    // One index per element of a fixed V
+    template <class V>
+    using indices = std::make_index_sequence<embr::ux::detail::extent_of_t<V>::value()>;
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class Op, size_t... I>
     EMBR_DSP_INLINE_FLATTEN constexpr void static visit(
@@ -47,7 +53,7 @@ struct ops
         const V& lhs,
         const RHS& rhs, Op op)
     {
-        return rvalue(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
+        return rvalue(lhs, rhs, op, indices<V>{});
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
@@ -67,7 +73,7 @@ struct ops
     EMBR_DSP_INLINE_FLATTEN static constexpr V rvalue(
         const V& lhs, const S rhs, Op op)
     {
-        return rvalue(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
+        return rvalue(lhs, rhs, op, indices<V>{});
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
@@ -88,7 +94,7 @@ struct ops
         V& lhs,
         const RHS& rhs, Op op)
     {
-        return assign(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
+        return assign(lhs, rhs, op, indices<V>{});
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
@@ -109,7 +115,7 @@ struct ops
     EMBR_DSP_INLINE_FLATTEN static constexpr V& assign(
         V& lhs, const S rhs, Op op)
     {
-        return assign(lhs, rhs, op, std::make_index_sequence<fixed_extent_v<V>>{});
+        return assign(lhs, rhs, op, indices<V>{});
     }
 };
 

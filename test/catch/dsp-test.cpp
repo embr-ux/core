@@ -366,8 +366,8 @@ TEST_CASE("dsp ops")
         static_assert(!dsp::detail::is_fixed_indexable_v<unsized>);
         static_assert(!dsp::detail::is_fixed_indexable_v<unindexed>);
 
-        static_assert(dsp::detail::fixed_extent_v<point2> == 2);
-        static_assert(dsp::detail::fixed_extent_v<const dsp::matrix<int, 5>&> == 5);
+        static_assert(embr::ux::detail::extent_of_t<point2>::value() == 2);
+        static_assert(embr::ux::detail::extent_of_t<const dsp::matrix<int, 5>&>::value() == 5);
 
 #if __cpp_concepts
         static_assert(dsp::concepts::FixedIndexable<point2>);

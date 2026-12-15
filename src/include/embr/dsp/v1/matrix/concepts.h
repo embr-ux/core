@@ -2,8 +2,6 @@
 
 #include "fwd.h"
 
-#include <embr/ux/detail/extent.h>
-
 #include <estd/internal/macros.h>
 
 #include <cstddef>
@@ -29,17 +27,6 @@ struct is_fixed_indexable<V, std::void_t<
 
 template <class V>
 constexpr bool is_fixed_indexable_v = is_fixed_indexable<std::remove_reference_t<V>>::value;
-
-/// Element count of a FixedIndexable via ux::detail::extent_of, 0 for anything else
-template <class V, bool = is_fixed_indexable<V>::value>
-struct fixed_extent : std::integral_constant<std::size_t, 0> {};
-
-template <class V>
-struct fixed_extent<V, true> :
-    std::integral_constant<std::size_t, embr::ux::detail::extent_of_t<V>::value()> {};
-
-template <class V>
-constexpr std::size_t fixed_extent_v = fixed_extent<std::remove_cv_t<std::remove_reference_t<V>>>::value;
 
 }}
 

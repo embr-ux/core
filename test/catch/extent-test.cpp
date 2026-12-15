@@ -104,6 +104,7 @@ TEST_CASE("extent")
         static_assert(is_same_v<extent_of_t<sized>, detail::extent<std::size_t, 4, size_tag>>);
         static_assert(extent_of_t<volatile sized>::value() == 4);
         static_assert(is_same_v<extent_of_t<embr::dsp::matrix<int, 5>>, detail::extent<std::size_t, 5, size_tag>>);
+        static_assert(extent_of_t<const embr::dsp::matrix<float, 2>&>::value() == 2);
 
         static_assert(is_same_v<extent_of_t<runtime_sized>, size_extent_dynamic>);
         static_assert(is_same_v<extent_of_t<with_other_base>, size_extent_dynamic>);
@@ -115,12 +116,5 @@ TEST_CASE("extent")
 
         constexpr with_dynamic_base b(7);
         static_assert(static_cast<const size_extent_dynamic&>(b).value() == 7);
-    }
-    SECTION("fixed_extent_v")
-    {
-        static_assert(embr::dsp::detail::fixed_extent_v<embr::dsp::matrix<int, 5>> == 5);
-        static_assert(embr::dsp::detail::fixed_extent_v<const embr::dsp::matrix<float, 2>&> == 2);
-        static_assert(embr::dsp::detail::fixed_extent_v<int> == 0);
-        static_assert(embr::dsp::detail::fixed_extent_v<runtime_sized> == 0);
     }
 }
