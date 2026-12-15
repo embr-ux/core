@@ -69,6 +69,7 @@ constexpr bool operator==(
     return true;
 }
 
+// DEBT: true if any element matches; should be !(lhs == rhs)
 template <class Tag, class T1, class T2, size_t N>
 constexpr bool operator!=(
     const matrix<Tag, T1, N>& lhs, const matrix<Tag, T2, N>& rhs)
