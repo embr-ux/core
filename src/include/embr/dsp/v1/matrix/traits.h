@@ -6,7 +6,7 @@
 
 namespace embr::dsp { namespace detail { inline namespace v1 {
 
-// c++17 twin of concepts::FixedIndexable
+// c++17 twin of concepts::FixedIndexable, not used yet
 template <class V, class = void>
 struct is_fixed_indexable : std::false_type {};
 
