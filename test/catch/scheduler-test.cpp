@@ -23,7 +23,7 @@ struct sim_clock
 
     static constexpr bool is_steady = true;
 
-    static inline time_point current = time_point(duration(1));
+    static inline time_point current = time_point(1us);
 
     static time_point now() { return current; }
 };
@@ -52,7 +52,7 @@ struct test_periodic : periodic<sim_clock>
 {
     std::vector<time_point> runs;
 
-    test_periodic() : periodic(duration(1000)) {}
+    test_periodic() : periodic(1000us) {}
 
     void poll_one(time_point now)
     {
@@ -71,7 +71,7 @@ struct test_alarm : alarm<sim_clock>
     {
         next_in_poll.push_back(next());
         runs.push_back(now);
-        if(runs.size() == 1) schedule(now + duration(700));
+        if(runs.size() == 1) schedule(now + 700us);
     }
 };
 
@@ -191,7 +191,7 @@ TEST_CASE("scheduler")
         REQUIRE(time_point() == us(0));
         REQUIRE(none == us(0));
         REQUIRE(us(1000) < us(2000));
-        REQUIRE(us(1000) + duration(500) == us(1500));
+        REQUIRE(us(1000) + 500us == us(1500));
         REQUIRE((us(2500) - us(1000)).count() == 1500);
     }
     SECTION("due is a pure query")
@@ -409,7 +409,7 @@ TEST_CASE("scheduler")
         SECTION("spurious wake")
         {
             // Nothing elected, so only opportunistic runs, measuring the gap
-            sim_clock::current += duration(123);
+            sim_clock::current += 123us;
             sleep_until(elected.back());
             pass();
 
@@ -420,10 +420,10 @@ TEST_CASE("scheduler")
         }
         SECTION("cancel")
         {
-            s.schedule(sim_clock::now() + duration(500));
+            s.schedule(sim_clock::now() + 500us);
             s.cancel();
 
-            sim_clock::current += duration(1000);
+            sim_clock::current += 1000us;
             sleep_until(elected.back());
             pass();
 
@@ -437,15 +437,15 @@ TEST_CASE("scheduler")
 TEST_CASE("scheduler detail::spin_target")
 {
     constexpr duration prewake = 200us;
-    constexpr time_point armed = time_point(duration(10000));
+    constexpr time_point armed = time_point(10000us);
 
     // Usable at compile time
-    static_assert(detail::spin_target(armed, time_point(duration(9900)), prewake) == armed,
+    static_assert(detail::spin_target(armed, time_point(9900us), prewake) == armed,
         "spin_target must be constexpr");
 
     SECTION("disarmed")
     {
-        REQUIRE(detail::spin_target(none, time_point(duration(5000)), prewake) == none);
+        REQUIRE(detail::spin_target(none, time_point(5000us), prewake) == none);
     }
     SECTION("at or past armed")
     {

@@ -22,7 +22,7 @@ struct sim_clock
 
     static constexpr bool is_steady = true;
 
-    static inline time_point current = time_point(duration(1));
+    static inline time_point current = time_point(1us);
 
     static time_point now() { return current; }
 };
@@ -103,7 +103,7 @@ struct slider : periodic<sim_clock>
     float straight_x_ = 0;
     float eased_x_ = 0;
 
-    slider() : periodic(sim_clock::duration(250000)) {}
+    slider() : periodic(250ms) {}
 
     void poll_one(sim_clock::time_point now)
     {
