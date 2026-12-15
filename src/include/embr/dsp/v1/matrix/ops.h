@@ -3,8 +3,6 @@
 #include "fwd.h"
 #include "concepts.h"
 
-#include <embr/ux/detail/extent.h>
-
 #include <type_traits>
 #include <utility>
 
@@ -22,9 +20,9 @@ struct ops
     template <class S>
     using when_indexable = when_arithmetic<S, false>;
 
-    // One index per element of a fixed V
+    // One index per element of V, from its static size()
     template <class V>
-    using indices = std::make_index_sequence<embr::ux::detail::extent_of_t<V>::value()>;
+    using indices = std::make_index_sequence<std::remove_cv_t<std::remove_reference_t<V>>::size()>;
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class Op, size_t... I>
     EMBR_DSP_INLINE_FLATTEN constexpr void static visit(
