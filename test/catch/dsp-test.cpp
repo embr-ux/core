@@ -1,4 +1,5 @@
 #include <embr/dsp/v1/matrix.h>
+#include <embr/dsp/v1/matrix/traits.h>
 
 #include <estd/cstdint.h>
 
