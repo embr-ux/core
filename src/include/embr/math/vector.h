@@ -11,9 +11,17 @@
 
 namespace embr::math {
 
+struct vector_tag {};
+
 /// Column vector, the same type embr::dsp's products take and return
-template <class T, std::size_t N>
-using vector = embr::dsp::matrix<T, N>;
+template <class T, size_t ...dims>
+struct vector :
+    dsp::detail::matrix<vector_tag, T, dims...>,
+    dsp::mixins::matrix<vector<T, dims...>, T>
+{
+    using base_type = dsp::detail::matrix<vector_tag, T, dims...>;
+    using base_type::base_type;
+};
 
 namespace detail {
 
