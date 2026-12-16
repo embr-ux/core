@@ -17,7 +17,6 @@ constexpr bool is_arithmetic_like_v = std::is_arithmetic_v<S> || is_fixed_point<
 /// Element wise helpers over any FixedIndexable V (see concepts.h).  rhs is
 /// either an arithmetic-like scalar, applied to every element as is, or else a
 /// FixedIndexable of the same size.  No conversion to T is done here
-template <class T>
 struct ops
 {
     template <class S, bool yes = true>
@@ -123,7 +122,7 @@ template <class Tag, class T, class RHS, class Op, size_t... dims>
 EMBR_DSP_INLINE_FLATTEN constexpr matrix<Tag, T, dims...>& assign(
     matrix<Tag, T, dims...>& lhs, RHS&& rhs, Op&& op)
 {
-    ops<T>::assign(lhs, std::forward<RHS>(rhs), std::forward<Op>(op));
+    ops::assign(lhs, std::forward<RHS>(rhs), std::forward<Op>(op));
     return lhs;
 }
 
@@ -131,7 +130,7 @@ template <class Tag, class T, class RHS, class Op, size_t... dims>
 EMBR_DSP_INLINE_FLATTEN constexpr matrix<Tag, T, dims...> rvalue(
     const matrix<Tag, T, dims...>& lhs, RHS&& rhs, Op&& op)
 {
-    return ops<T>::rvalue(lhs, std::forward<RHS>(rhs), std::forward<Op>(op));
+    return ops::rvalue(lhs, std::forward<RHS>(rhs), std::forward<Op>(op));
 }
 
 template <size_t N2 = 0, class Tag, class T, size_t N, class Op, size_t... dims>
@@ -139,7 +138,7 @@ EMBR_DSP_INLINE_FLATTEN constexpr void visit(
     const matrix<Tag, T, N>& lhs,
     Op op)
 {
-    ops<T>::visit(lhs, op, std::make_index_sequence<N2 ? N2 : N>{});
+    ops::visit(lhs, op, std::make_index_sequence<N2 ? N2 : N>{});
 }
 
 

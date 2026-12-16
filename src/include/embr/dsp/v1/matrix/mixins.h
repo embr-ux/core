@@ -14,7 +14,7 @@ class assign_ops
     constexpr Derived& assign(Arg&& arg, Op&& op)
     {
         Derived& d = *static_cast<Derived*>(this);
-        detail::ops<T>::assign(d, std::forward<Arg>(arg), std::forward<Op>(op));
+        detail::ops::assign(d, std::forward<Arg>(arg), std::forward<Op>(op));
         return d;
     }
 
@@ -59,8 +59,11 @@ class rvalue_ops
     template <class Arg, class Op>
     constexpr Derived rvalue(Arg&& arg, Op&& op) const
     {
-        return detail::ops<T>::rvalue(d(), std::forward<Arg>(arg),
-            [op = std::forward<Op>(op)](const T& lhs, const auto& rhs) { return T(op(lhs, rhs)); });
+        using value_type = typename Derived::value_type;
+
+        return detail::ops::rvalue(d(), std::forward<Arg>(arg),
+            [op = std::forward<Op>(op)](const value_type& lhs, const auto& rhs)
+            { return value_type(op(lhs, rhs)); });
     }
 
 public:
