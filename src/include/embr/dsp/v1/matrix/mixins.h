@@ -7,20 +7,8 @@
 
 namespace embr::dsp::mixins { inline namespace v1 {
 
-template <class Derived, class T, unsigned... dims>
+template <class Derived, class T>
 class assign_ops
-{
-    static_assert(sizeof ...(dims) > 0);
-};
-
-template <class Derived, class T, unsigned... dims>
-class rvalue_ops
-{
-    static_assert(sizeof ...(dims) > 0);
-};
-
-template <class Derived, class T, unsigned N>
-class assign_ops<Derived, T, N>
 {
     template <class Arg, class Op>
     constexpr Derived& assign(Arg&& arg, Op&& op)
@@ -61,8 +49,8 @@ public:
     }
 };
 
-template <class Derived, class T, unsigned N>
-class rvalue_ops<Derived, T, N>
+template <class Derived, class T>
+class rvalue_ops
 {
     constexpr const Derived& d() const { return *static_cast<const Derived*>(this); }
 
@@ -108,8 +96,8 @@ public:
 /// Both of the above, for a 1D matrix-like Derived
 template <class Derived, class T, size_t N>
 struct matrix :
-    assign_ops<Derived, T, N>,
-    rvalue_ops<Derived, T, N>
+    assign_ops<Derived, T>,
+    rvalue_ops<Derived, T>
 {
 };
 
