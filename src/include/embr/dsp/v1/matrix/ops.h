@@ -122,4 +122,29 @@ EMBR_DSP_INLINE_FLATTEN constexpr void visit(
 }
 
 
-}}
+template <class Tag, class T, size_t N>
+constexpr bool epsilon_equal(
+    const matrix<Tag, T, N>& lhs,
+    const matrix<Tag, T, N>& rhs,
+    float epsilon)
+{
+    for(unsigned i = 0; i < N; ++i)
+    {
+        const T& l = lhs[i];
+        const T& r = rhs[i];
+
+        if(l > r)
+        {
+            if(l - r > epsilon) return false;
+        }
+        else
+        {
+            if(r - l > epsilon) return false;
+        }
+    }
+
+    return true;
+}
+
+
+}}  // namespace embr::dsp::detail::inline v1

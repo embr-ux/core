@@ -4,6 +4,7 @@
 #include <embr/dsp/precalc/config.h>
 
 #include <cstddef>
+#include <type_traits>
 
 namespace embr::dsp {
 
@@ -15,6 +16,9 @@ struct matrix;
 }}
 
 inline namespace v1 {
+
+template <auto V>
+using integral_value = std::integral_constant<decltype(V), V>;
 
 /// Low level matrix backed by a plain T array of the given dims, so size and
 /// layout are exactly those of the array.  Only 1D and 2D are specialized
