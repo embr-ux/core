@@ -16,7 +16,7 @@ constexpr bool is_arithmetic_like_v = std::is_arithmetic_v<S> || is_fixed_point<
 
 /// Element wise helpers over any FixedIndexable V (see concepts.h).  rhs is
 /// either an arithmetic-like scalar, applied to every element as is, or else a
-/// FixedIndexable of the same size.  No conversion to T is done here
+/// FixedIndexable of the same size.  Tucking away here so ADL doesn't get too excited
 struct ops
 {
     template <class S, bool yes = true>
@@ -32,7 +32,7 @@ struct ops
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class Op, size_t... I>
     EMBR_DSP_INLINE_FLATTEN constexpr void static visit(
         const V& lhs,
-        Op op,
+        Op&& op,
         std::index_sequence<I...>)
     {
         (op(lhs[I]), ...);
@@ -50,15 +50,6 @@ struct ops
         return V{ op(lhs[I], rhs[I])... };
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        when_indexable<RHS> = 0>
-    EMBR_DSP_INLINE_FLATTEN  constexpr static V rvalue(
-        const V& lhs,
-        const RHS& rhs, Op&& op)
-    {
-        return rvalue(lhs, rhs, std::forward<Op>(op), indices<V>{});
-    }
-
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
         when_arithmetic<S> = 0, size_t... I>
     constexpr static V rvalue(
@@ -70,12 +61,11 @@ struct ops
         return V{ op(lhs[I], rhs)... };
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
-        when_arithmetic<S> = 0>
+    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op>
     EMBR_DSP_INLINE_FLATTEN static constexpr V rvalue(
-        const V& lhs, const S rhs, Op&& op)
+        const V& lhs, RHS rhs, Op&& op)
     {
-        return rvalue(lhs, rhs, std::forward<Op>(op), indices<V>{});
+        return rvalue(lhs, std::forward<RHS>(rhs), std::forward<Op>(op), indices<V>{});
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
@@ -89,15 +79,6 @@ struct ops
         (op(lhs[I], rhs[I]), ...);
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        when_indexable<RHS> = 0>
-    EMBR_DSP_INLINE_FLATTEN constexpr static void assign(
-        V& lhs,
-        const RHS& rhs, Op&& op)
-    {
-        assign(lhs, rhs, std::forward<Op>(op), indices<V>{});
-    }
-
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
         when_arithmetic<S> = 0, size_t... I>
     constexpr static void assign(
@@ -109,12 +90,11 @@ struct ops
         (op(lhs[I], rhs), ...);
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
-        when_arithmetic<S> = 0>
+    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op>
     EMBR_DSP_INLINE_FLATTEN static constexpr void assign(
-        V& lhs, const S rhs, Op&& op)
+        V& lhs, RHS&& rhs, Op&& op)
     {
-        assign(lhs, rhs, std::forward<Op>(op), indices<V>{});
+        assign(lhs, std::forward<RHS>(rhs), std::forward<Op>(op), indices<V>{});
     }
 };
 

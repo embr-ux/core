@@ -20,6 +20,20 @@ class assign_ops
 
 public:
     template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator<<=(Arg&& arg)
+    {
+        return assign(std::forward<Arg>(arg),
+            [](T& lhs, const auto& rhs) { lhs <<= rhs; });
+    }
+
+    template <class Arg>
+    constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator>>=(Arg&& arg)
+    {
+        return assign(std::forward<Arg>(arg),
+            [](T& lhs, const auto& rhs) { lhs >>= rhs; });
+    }
+
+    template <class Arg>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator*=(Arg&& arg)
     {
         // 14DEC26 MB DEBT: I think we need to consider a clamp operation here sometimes
