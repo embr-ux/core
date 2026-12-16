@@ -83,6 +83,16 @@ TEST_CASE("math")
             static_assert(r[0] == 2 && r[1] == -3 && r[2] == 3 && r[3] == -96);
         }
     }
+    SECTION("multiply")
+    {
+        using vector = math::vector<int, 2>;
+        vector a{ 1, 2 }, b{ 10, 20 };
+
+        a *= 10;
+
+        REQUIRE(a == b);
+        REQUIRE(a != vector{ 10, 40 });
+    }
     SECTION("dot")
     {
         constexpr math::vector<int, 2> a2{ 3, 4 };
