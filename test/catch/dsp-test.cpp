@@ -316,7 +316,7 @@ struct pair_tag {};
 template <class T>
 struct tagged_pair :
     dsp::detail::matrix<pair_tag, T, 2>,
-    dsp::mixins::matrix<tagged_pair<T>, T, 2>
+    dsp::mixins::matrix<tagged_pair<T>, T>
 {
     using base_type = dsp::detail::matrix<pair_tag, T, 2>;
     using base_type::base_type;

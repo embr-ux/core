@@ -94,7 +94,7 @@ public:
 };
 
 /// Both of the above, for a 1D matrix-like Derived
-template <class Derived, class T, size_t N>
+template <class Derived, class T>
 struct matrix :
     assign_ops<Derived, T>,
     rvalue_ops<Derived, T>
