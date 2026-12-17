@@ -11,6 +11,9 @@ namespace embr::dsp::mixins { inline namespace v1 {
 template <class Derived, class T>
 class assign_ops
 {
+    template <class Arg>
+    using when_operand = detail::ops::when_operand<Derived, Arg>;
+
     template <class Arg, class Op>
     constexpr Derived& assign(Arg&& arg, Op&& op)
     {
@@ -20,21 +23,21 @@ class assign_ops
     }
 
 public:
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator<<=(Arg&& arg)
     {
         return assign(std::forward<Arg>(arg),
             [](T& lhs, const auto& rhs) { lhs <<= rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator>>=(Arg&& arg)
     {
         return assign(std::forward<Arg>(arg),
             [](T& lhs, const auto& rhs) { lhs >>= rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator*=(Arg&& arg)
     {
         // 14DEC26 MB DEBT: I think we need to consider a clamp operation here sometimes
@@ -42,21 +45,21 @@ public:
             [](T& lhs, const auto& rhs) { lhs *= rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator/=(Arg&& arg)
     {
         return assign(std::forward<Arg>(arg),
             [](T& lhs, const auto& rhs) { lhs /= rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(Arg&& addend)
     {
         return assign(std::forward<Arg>(addend),
             [](T& lhs, const auto& rhs) { lhs += rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(Arg&& subtrahend)
     {
         return assign(std::forward<Arg>(subtrahend),
@@ -67,6 +70,9 @@ public:
 template <class Derived, class T>
 class rvalue_ops
 {
+    template <class Arg>
+    using when_operand = detail::ops::when_operand<Derived, Arg>;
+
     constexpr const Derived& d() const { return *static_cast<const Derived*>(this); }
 
     // Converts each op result back to T, so narrow T builds without a narrowing
@@ -87,28 +93,28 @@ class rvalue_ops
     }
 
 public:
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator*(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs * rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator/(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs / rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator+(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs + rhs; });
     }
 
-    template <class Arg, detail::when_operand_or_scalar<Derived, Arg> = 0>
+    template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator-(Arg&& subtrahend) const
     {
         return rvalue(std::forward<Arg>(subtrahend),

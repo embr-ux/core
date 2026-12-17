@@ -11,11 +11,6 @@
 
 namespace embr::dsp::detail { inline namespace v1 {
 
-/// Operator argument for a mixin: a scalar, or an indexable with a compatible tag.
-/// Goes through operands_compatible so Derived needn't be complete yet
-template <class V, class Arg>
-using when_operand_or_scalar = std::enable_if_t<operands_compatible<V, Arg>::value, int>;
-
 /// For free functions over two tags: same, or either void
 #if __cpp_concepts
 // enable_if rather than a constrained alias, which gcc doesn't check when substituting
@@ -38,12 +33,13 @@ struct ops
     template <class S, bool yes = true>
     using when_arithmetic = std::enable_if_t<is_arithmetic_like_v<S> == yes, int>;
 
-    template <class S>
-    using when_indexable = when_arithmetic<S, false>;
+    /// Scalar, or indexable with a compatible tag.  Class trait, so Derived may be incomplete
+    template <class V, class Arg>
+    using when_operand = std::enable_if_t<operands_compatible<V, Arg>::value, int>;
 
     /// Indexable rhs whose tag is compatible with V's
     template <class V, class RHS>
-    using when_operand = std::enable_if_t<
+    using when_indexable = std::enable_if_t<
         !is_arithmetic_like_v<RHS> && operands_compatible<V, RHS>::value, int>;
 
     // Static size(), since lhs.size() isn't constexpr before c++23 (P2280)
@@ -62,7 +58,7 @@ struct ops
     /// Returns R, built as R{ op(...)... }, so R needs one value per element.
     /// R is V, or the tagged RHS type when it wins (see rvalue_result_t)
     template <class R, ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        when_operand<V, RHS> = 0, size_t... I>
+        when_indexable<V, RHS> = 0, size_t... I>
     constexpr R static rvalue_as(
         const V& lhs,
         const RHS& rhs,
@@ -98,7 +94,7 @@ struct ops
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        when_operand<V, RHS> = 0, size_t... I>
+        when_indexable<V, RHS> = 0, size_t... I>
     constexpr static void assign(
         V& lhs,
         const RHS& rhs,
