@@ -9,7 +9,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace embr::dsp::detail { inline namespace v1 {
+namespace embr::dsp::internal {
 
 /// For free functions over two tags: same, or either void
 #if __cpp_concepts
@@ -18,8 +18,12 @@ template <class LhsTag, class RhsTag>
 using when_compatible_tags = std::enable_if_t<concepts::CompatibleTag<LhsTag, RhsTag>, int>;
 #else
 template <class LhsTag, class RhsTag>
-using when_compatible_tags = std::enable_if_t<internal::is_compatible_tag_v<LhsTag, RhsTag>, int>;
+using when_compatible_tags = std::enable_if_t<is_compatible_tag_v<LhsTag, RhsTag>, int>;
 #endif
+
+}
+
+namespace embr::dsp::detail { inline namespace v1 {
 
 // DEBT: stopgap until a robust arithmetic-like trait
 template <class S>
@@ -166,7 +170,7 @@ EMBR_DSP_INLINE_FLATTEN constexpr void visit(
 }
 
 
-template <class Tag1, class Tag2, class T, size_t N, when_compatible_tags<Tag1, Tag2> = 0>
+template <class Tag1, class Tag2, class T, size_t N, internal::when_compatible_tags<Tag1, Tag2> = 0>
 constexpr bool epsilon_equal(
     const matrix<Tag1, T, N>& lhs,
     const matrix<Tag2, T, N>& rhs,
