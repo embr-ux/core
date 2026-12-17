@@ -57,6 +57,20 @@ EMBR_MATH_INLINE_FLATTEN constexpr T dot(const vector<T, N>& a, const vector<T, 
     return detail::dot(a, b, std::make_index_sequence<N>{});
 }
 
+/// 2D matrix * vector, the vector stays a math::vector.  Element type as in dsp::matrix products
+template <class T, class U, size_t R, size_t C>
+constexpr vector<decltype(T{} * U{}), R> operator*(
+    const dsp::matrix<T, R, C>& lhs, const vector<U, C>& rhs)
+{
+    vector<decltype(T{} * U{}), R> result{};
+
+    for(size_t r = 0; r < R; ++r)
+        for(size_t c = 0; c < C; ++c)
+            result[r] += lhs.values[r][c] * rhs[c];
+
+    return result;
+}
+
 /// 3D only
 template <class T>
 EMBR_MATH_INLINE constexpr vector<T, 3> cross(const vector<T, 3>& a, const vector<T, 3>& b)

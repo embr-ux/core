@@ -2,6 +2,7 @@
 
 #include "fwd.h"
 #include "concepts.h"
+#include "traits.h"
 
 #include <embr/dsp/v1/fwd.h>
 
@@ -9,6 +10,21 @@
 #include <utility>
 
 namespace embr::dsp::detail { inline namespace v1 {
+
+/// Operator argument for a mixin: a scalar, or an indexable with a compatible tag.
+/// Goes through operands_compatible so Derived needn't be complete yet
+template <class V, class Arg>
+using when_operand_or_scalar = std::enable_if_t<operands_compatible<V, Arg>::value, int>;
+
+/// For free functions over two tags: same, or either void
+#if __cpp_concepts
+// enable_if rather than a constrained alias, which gcc doesn't check when substituting
+template <class LhsTag, class RhsTag>
+using when_compatible_tags = std::enable_if_t<concepts::CompatibleTag<LhsTag, RhsTag>, int>;
+#else
+template <class LhsTag, class RhsTag>
+using when_compatible_tags = std::enable_if_t<is_compatible_tag_v<LhsTag, RhsTag>, int>;
+#endif
 
 // DEBT: stopgap until a robust arithmetic-like trait
 template <class S>
@@ -25,6 +41,11 @@ struct ops
     template <class S>
     using when_indexable = when_arithmetic<S, false>;
 
+    /// Indexable rhs whose tag is compatible with V's
+    template <class V, class RHS>
+    using when_operand = std::enable_if_t<
+        !is_arithmetic_like_v<RHS> && operands_compatible<V, RHS>::value, int>;
+
     // Static size(), since lhs.size() isn't constexpr before c++23 (P2280)
     template <class V>
     using indices = std::make_index_sequence<std::remove_cv_t<std::remove_reference_t<V>>::size()>;
@@ -38,38 +59,46 @@ struct ops
         (op(lhs[I]), ...);
     }
 
-    /// Returns V, built as V{ op(...)... }, so V needs one value per element
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        when_indexable<RHS> = 0, size_t... I>
-    constexpr V static rvalue(
+    /// Returns R, built as R{ op(...)... }, so R needs one value per element.
+    /// R is V, or the tagged RHS type when it wins (see rvalue_result_t)
+    template <class R, ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
+        when_operand<V, RHS> = 0, size_t... I>
+    constexpr R static rvalue_as(
         const V& lhs,
         const RHS& rhs,
         Op&& op,
         std::index_sequence<I...>)
     {
-        return V{ op(lhs[I], rhs[I])... };
+        return R{ op(lhs[I], rhs[I])... };
     }
 
-    template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
+    template <class R, ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class S, class Op,
         when_arithmetic<S> = 0, size_t... I>
-    constexpr static V rvalue(
+    constexpr static R rvalue_as(
         const V& lhs,
         const S rhs,
         Op&& op,
         std::index_sequence<I...>)
     {
-        return V{ op(lhs[I], rhs)... };
+        return R{ op(lhs[I], rhs)... };
+    }
+
+    template <class R, ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op>
+    EMBR_DSP_INLINE_FLATTEN static constexpr R rvalue_as(
+        const V& lhs, RHS rhs, Op&& op)
+    {
+        return rvalue_as<R>(lhs, std::forward<RHS>(rhs), std::forward<Op>(op), indices<V>{});
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op>
     EMBR_DSP_INLINE_FLATTEN static constexpr V rvalue(
         const V& lhs, RHS rhs, Op&& op)
     {
-        return rvalue(lhs, std::forward<RHS>(rhs), std::forward<Op>(op), indices<V>{});
+        return rvalue_as<V>(lhs, std::forward<RHS>(rhs), std::forward<Op>(op));
     }
 
     template <ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op,
-        when_indexable<RHS> = 0, size_t... I>
+        when_operand<V, RHS> = 0, size_t... I>
     constexpr static void assign(
         V& lhs,
         const RHS& rhs,
@@ -122,10 +151,10 @@ EMBR_DSP_INLINE_FLATTEN constexpr void visit(
 }
 
 
-template <class Tag, class T, size_t N>
+template <class Tag1, class Tag2, class T, size_t N, when_compatible_tags<Tag1, Tag2> = 0>
 constexpr bool epsilon_equal(
-    const matrix<Tag, T, N>& lhs,
-    const matrix<Tag, T, N>& rhs,
+    const matrix<Tag1, T, N>& lhs,
+    const matrix<Tag2, T, N>& rhs,
     float epsilon)
 {
     for(unsigned i = 0; i < N; ++i)

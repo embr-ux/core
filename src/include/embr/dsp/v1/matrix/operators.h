@@ -58,10 +58,11 @@ constexpr matrix<decltype(T{} * U{}), R> operator*(
 
 namespace embr::dsp::detail { inline namespace v1 {
 
-template <class Tag, class T1, class T2, size_t N>
+template <class Tag1, class Tag2, class T1, class T2, size_t N,
+    when_compatible_tags<Tag1, Tag2> = 0>
 constexpr bool operator==(
-    const matrix<Tag, T1, N>& lhs,
-    const matrix<Tag, T2, N>& rhs)
+    const matrix<Tag1, T1, N>& lhs,
+    const matrix<Tag2, T2, N>& rhs)
 {
     for(size_t i = 0; i < N; ++i)
         if(lhs[i] != rhs[i])    return false;
@@ -69,9 +70,10 @@ constexpr bool operator==(
     return true;
 }
 
-template <class Tag, class T1, class T2, size_t N>
+template <class Tag1, class Tag2, class T1, class T2, size_t N,
+    when_compatible_tags<Tag1, Tag2> = 0>
 constexpr bool operator!=(
-    const matrix<Tag, T1, N>& lhs, const matrix<Tag, T2, N>& rhs)
+    const matrix<Tag1, T1, N>& lhs, const matrix<Tag2, T2, N>& rhs)
 {
     for(size_t i = 0; i < N; ++i)
         if(lhs[i] == rhs[i])
