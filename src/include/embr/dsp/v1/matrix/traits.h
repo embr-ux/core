@@ -24,7 +24,7 @@ constexpr bool is_fixed_indexable_v = is_fixed_indexable<std::remove_reference_t
 // math::vector_tag) that decides which other matrix-like types it mixes with in
 // element wise ops and comparisons.  dsp::matrix is untagged (void), the low
 // level type that mixes with everyone.  Consumed by detail::ops and operators.h
-namespace internal { inline namespace v1 {
+namespace internal {
 
 /// std::remove_cvref_t, which is c++20 only
 template <class T>
@@ -48,6 +48,6 @@ template <class LhsTag, class RhsTag>
 constexpr bool is_compatible_tag_v =
     std::is_same_v<LhsTag, RhsTag> || std::is_void_v<LhsTag> || std::is_void_v<RhsTag>;
 
-}}
+}
 
 }
