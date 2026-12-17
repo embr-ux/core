@@ -80,6 +80,9 @@ TEST_CASE("dsp")
         //static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 3>>);
         static_assert(std::is_aggregate_v<dsp::matrix<uint8_t, 4, 4>>);
     }
+    SECTION("ctad")
+    {
+    }
     SECTION("1d")
     {
         using matrix = dsp::matrix<uint8_t, 3>;

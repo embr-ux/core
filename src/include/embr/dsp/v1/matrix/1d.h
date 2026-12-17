@@ -59,6 +59,10 @@ struct matrix<T, N> :
     using base_type::operator =;
 };
 
+// 17DEC26 MB - Neat, but interferes with the idea of multidimensional matrices
+//template <class T, class ...Values>
+//matrix(T v1, Values...values) -> matrix<T, sizeof...(Values) + 1>;
+
 }
 
 }
