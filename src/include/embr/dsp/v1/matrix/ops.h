@@ -9,20 +9,6 @@
 #include <type_traits>
 #include <utility>
 
-namespace embr::dsp::internal {
-
-/// For free functions over two tags: same, or either void
-#if __cpp_concepts
-// enable_if rather than a constrained alias, which gcc doesn't check when substituting
-template <class LhsTag, class RhsTag>
-using when_compatible_tags = std::enable_if_t<concepts::CompatibleTag<LhsTag, RhsTag>, int>;
-#else
-template <class LhsTag, class RhsTag>
-using when_compatible_tags = std::enable_if_t<is_compatible_tag_v<LhsTag, RhsTag>, int>;
-#endif
-
-}
-
 namespace embr::dsp::detail { inline namespace v1 {
 
 // DEBT: stopgap until a robust arithmetic-like trait
@@ -36,6 +22,16 @@ struct ops
 {
     template <class S, bool yes = true>
     using when_arithmetic = std::enable_if_t<is_arithmetic_like_v<S> == yes, int>;
+
+    /// For free functions over two tags: same, or either void
+#if __cpp_concepts
+    // enable_if rather than a constrained alias, which gcc doesn't check when substituting
+    template <class LhsTag, class RhsTag>
+    using when_compatible_tags = std::enable_if_t<concepts::CompatibleTag<LhsTag, RhsTag>, int>;
+#else
+    template <class LhsTag, class RhsTag>
+    using when_compatible_tags = std::enable_if_t<internal::is_compatible_tag_v<LhsTag, RhsTag>, int>;
+#endif
 
     /// Class templates (not aliases) so a CRTP base can use them before Derived is complete
     template <class V, class RHS>
@@ -170,7 +166,7 @@ EMBR_DSP_INLINE_FLATTEN constexpr void visit(
 }
 
 
-template <class Tag1, class Tag2, class T, size_t N, internal::when_compatible_tags<Tag1, Tag2> = 0>
+template <class Tag1, class Tag2, class T, size_t N, ops::when_compatible_tags<Tag1, Tag2> = 0>
 constexpr bool epsilon_equal(
     const matrix<Tag1, T, N>& lhs,
     const matrix<Tag2, T, N>& rhs,

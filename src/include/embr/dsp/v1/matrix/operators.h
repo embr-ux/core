@@ -59,7 +59,7 @@ constexpr matrix<decltype(T{} * U{}), R> operator*(
 namespace embr::dsp::detail { inline namespace v1 {
 
 template <class Tag1, class Tag2, class T1, class T2, size_t N,
-    internal::when_compatible_tags<Tag1, Tag2> = 0>
+    ops::when_compatible_tags<Tag1, Tag2> = 0>
 constexpr bool operator==(
     const matrix<Tag1, T1, N>& lhs,
     const matrix<Tag2, T2, N>& rhs)
@@ -71,7 +71,7 @@ constexpr bool operator==(
 }
 
 template <class Tag1, class Tag2, class T1, class T2, size_t N,
-    internal::when_compatible_tags<Tag1, Tag2> = 0>
+    ops::when_compatible_tags<Tag1, Tag2> = 0>
 constexpr bool operator!=(
     const matrix<Tag1, T1, N>& lhs, const matrix<Tag2, T2, N>& rhs)
 {
