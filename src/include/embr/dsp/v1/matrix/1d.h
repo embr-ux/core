@@ -55,13 +55,21 @@ struct matrix<T, N> :
 {
     using base_type = detail::v1::matrix<void, T, N>;
     using base_type::base_type;
-
-    using base_type::operator =;
 };
 
-// 17DEC26 MB - Neat, but interferes with the idea of multidimensional matrices
-//template <class T, class ...Values>
-//matrix(T v1, Values...values) -> matrix<T, sizeof...(Values) + 1>;
+// Helper just for CTAD.  Aliased CTAD was added in c++20 P1814R0
+template <class T, size_t N>
+//struct mat1d : matrix<T, N> { using matrix<T, N>::matrix; };
+struct mat1d : matrix<T, N>
+{
+    using base_type = matrix<T, N>;
+    using base_type::base_type;
+
+    constexpr mat1d(const matrix<T, N>& copy_from) : base_type(copy_from) {}
+};
+
+template <class T, class ...Values>
+mat1d(T v1, Values...values) -> mat1d<T, sizeof...(Values) + 1>;
 
 }
 

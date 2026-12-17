@@ -82,6 +82,16 @@ TEST_CASE("dsp")
     }
     SECTION("ctad")
     {
+        using matrix = dsp::matrix<uint8_t, 3>;
+        static_assert(dsp::mat1d(0, 0) == dsp::matrix<int, 2>{0, 0});
+
+        matrix v{0, 1, 2};
+        auto v3 = dsp::mat1d(uint8_t(0), 0, 1);
+
+        v3 = v + v3;
+        v += dsp::mat1d(0, 0, 1);
+
+        REQUIRE(v == v3);
     }
     SECTION("1d")
     {
