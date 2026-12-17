@@ -213,13 +213,13 @@ TEST_CASE("math: tags")
 
     SECTION("tag of")
     {
-        static_assert(std::is_void_v<dsp::detail::tag_of_t<mat>>);
-        static_assert(std::is_void_v<dsp::detail::tag_of_t<int>>);
-        static_assert(std::is_same_v<dsp::detail::tag_of_t<const vec&>, math::vector_tag>);
-        static_assert(dsp::detail::is_compatible_tag_v<void, math::vector_tag>);
-        static_assert(dsp::detail::is_compatible_tag_v<math::vector_tag, void>);
-        static_assert(dsp::detail::is_compatible_tag_v<other_tag, other_tag>);
-        static_assert(!dsp::detail::is_compatible_tag_v<other_tag, math::vector_tag>);
+        static_assert(std::is_void_v<dsp::internal::tag_of_t<mat>>);
+        static_assert(std::is_void_v<dsp::internal::tag_of_t<int>>);
+        static_assert(std::is_same_v<dsp::internal::tag_of_t<const vec&>, math::vector_tag>);
+        static_assert(dsp::internal::is_compatible_tag_v<void, math::vector_tag>);
+        static_assert(dsp::internal::is_compatible_tag_v<math::vector_tag, void>);
+        static_assert(dsp::internal::is_compatible_tag_v<other_tag, other_tag>);
+        static_assert(!dsp::internal::is_compatible_tag_v<other_tag, math::vector_tag>);
     }
     SECTION("tagged type wins")
     {

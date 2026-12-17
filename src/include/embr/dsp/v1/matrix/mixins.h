@@ -73,15 +73,18 @@ class rvalue_ops
     template <class Arg>
     using when_operand = detail::ops::when_operand<Derived, Arg>;
 
+    template <class Arg>
+    using result_t = detail::ops::rvalue_result_t<Derived, Arg>;
+
     constexpr const Derived& d() const { return *static_cast<const Derived*>(this); }
 
     // Converts each op result back to T, so narrow T builds without a narrowing
     // error.  rhs is generic since it's either a scalar or an rhs element
     template <class Arg, class Op>
-    constexpr detail::rvalue_result_t<Derived, Arg> rvalue(Arg&& arg, Op&& op) const
+    constexpr result_t<Arg> rvalue(Arg&& arg, Op&& op) const
     {
         using value_type = typename Derived::value_type;
-        using result_type = detail::rvalue_result_t<Derived, Arg>;
+        using result_type = result_t<Arg>;
 
         // Promoting to the tagged rhs must not narrow or widen elements
         static_assert(std::is_same_v<value_type, typename result_type::value_type>,
@@ -94,28 +97,28 @@ class rvalue_ops
 
 public:
     template <class Arg, when_operand<Arg> = 0>
-    constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator*(Arg&& addend) const
+    constexpr EMBR_DSP_INLINE_FLATTEN result_t<Arg> operator*(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs * rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
-    constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator/(Arg&& addend) const
+    constexpr EMBR_DSP_INLINE_FLATTEN result_t<Arg> operator/(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs / rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
-    constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator+(Arg&& addend) const
+    constexpr EMBR_DSP_INLINE_FLATTEN result_t<Arg> operator+(Arg&& addend) const
     {
         return rvalue(std::forward<Arg>(addend),
             [](const T& lhs, const auto& rhs) { return lhs + rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
-    constexpr EMBR_DSP_INLINE_FLATTEN detail::rvalue_result_t<Derived, Arg> operator-(Arg&& subtrahend) const
+    constexpr EMBR_DSP_INLINE_FLATTEN result_t<Arg> operator-(Arg&& subtrahend) const
     {
         return rvalue(std::forward<Arg>(subtrahend),
             [](const T& lhs, const auto& rhs) { return lhs - rhs; });

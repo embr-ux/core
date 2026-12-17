@@ -18,7 +18,7 @@ template <class LhsTag, class RhsTag>
 using when_compatible_tags = std::enable_if_t<concepts::CompatibleTag<LhsTag, RhsTag>, int>;
 #else
 template <class LhsTag, class RhsTag>
-using when_compatible_tags = std::enable_if_t<is_compatible_tag_v<LhsTag, RhsTag>, int>;
+using when_compatible_tags = std::enable_if_t<internal::is_compatible_tag_v<LhsTag, RhsTag>, int>;
 #endif
 
 // DEBT: stopgap until a robust arithmetic-like trait
@@ -33,7 +33,26 @@ struct ops
     template <class S, bool yes = true>
     using when_arithmetic = std::enable_if_t<is_arithmetic_like_v<S> == yes, int>;
 
-    /// Scalar, or indexable with a compatible tag.  Class trait, so Derived may be incomplete
+    /// Class templates (not aliases) so a CRTP base can use them before Derived is complete
+    template <class V, class RHS>
+    struct operands_compatible : std::bool_constant<internal::is_compatible_tag_v<
+        internal::tag_of_t<V>, internal::tag_of_t<RHS>>> {};
+
+    /// Tagged operand wins: an untagged V with a tagged RHS yields the RHS's type
+    template <class V, class RHS, class = void>
+    struct rvalue_result { using type = V; };
+
+    template <class V, class RHS>
+    struct rvalue_result<V, RHS, std::enable_if_t<
+        std::is_void_v<internal::tag_of_t<V>> && !std::is_void_v<internal::tag_of_t<RHS>>>>
+    {
+        using type = internal::remove_cvref_t<RHS>;
+    };
+
+    template <class V, class RHS>
+    using rvalue_result_t = typename rvalue_result<V, RHS>::type;
+
+    /// Scalar, or indexable with a compatible tag
     template <class V, class Arg>
     using when_operand = std::enable_if_t<operands_compatible<V, Arg>::value, int>;
 

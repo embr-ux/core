@@ -13,7 +13,7 @@
 
 // FixedIndexable: 'v[i]' with a std::size_t i, plus a constexpr static size()
 // giving the element count.  See traits.h for the c++17 twin
-// CompatibleTag: same tag or either void, see is_compatible_tag_v
+// CompatibleTag: same tag or either void, see internal::is_compatible_tag_v
 
 namespace embr::dsp {
 
