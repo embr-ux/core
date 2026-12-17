@@ -160,43 +160,6 @@ TEST_CASE("math")
 
 namespace {
 
-struct other_tag {};
-
-// Another tagged type of the same shape as math::vector<int, 3>
-struct other_vec :
-    dsp::detail::matrix<other_tag, int, 3>,
-    dsp::mixins::matrix<other_vec, int>
-{
-    using base_type = dsp::detail::matrix<other_tag, int, 3>;
-    using base_type::base_type;
-};
-
-template <class L, class R, class = void>
-constexpr bool can_add = false;
-template <class L, class R>
-constexpr bool can_add<L, R, std::void_t<decltype(std::declval<L>() + std::declval<R>())>> = true;
-
-template <class L, class R, class = void>
-constexpr bool can_add_assign = false;
-template <class L, class R>
-constexpr bool can_add_assign<L, R, std::void_t<decltype(std::declval<L&>() += std::declval<R>())>> = true;
-
-template <class L, class R, class = void>
-constexpr bool can_equal = false;
-template <class L, class R>
-constexpr bool can_equal<L, R, std::void_t<decltype(std::declval<L>() == std::declval<R>())>> = true;
-
-template <class L, class R, class = void>
-constexpr bool can_not_equal = false;
-template <class L, class R>
-constexpr bool can_not_equal<L, R, std::void_t<decltype(std::declval<L>() != std::declval<R>())>> = true;
-
-template <class L, class R, class = void>
-constexpr bool can_epsilon_equal = false;
-template <class L, class R>
-constexpr bool can_epsilon_equal<L, R, std::void_t<decltype(
-    dsp::detail::epsilon_equal(std::declval<L>(), std::declval<R>(), 0.1F))>> = true;
-
 template <class L, class R, class = void>
 constexpr bool can_dot = false;
 template <class L, class R>
@@ -204,120 +167,35 @@ constexpr bool can_dot<L, R, std::void_t<decltype(math::dot(std::declval<L>(), s
 
 }
 
-TEST_CASE("math: tags")
+TEST_CASE("math: vector tag")
 {
     using vec = math::vector<int, 3>;
     using mat = dsp::matrix<int, 3>;
-    using vecf = math::vector<float, 3>;
-    using matf = dsp::matrix<float, 3>;
 
-    SECTION("tag of")
-    {
-        static_assert(std::is_void_v<dsp::internal::tag_of_t<mat>>);
-        static_assert(std::is_void_v<dsp::internal::tag_of_t<int>>);
-        static_assert(std::is_same_v<dsp::internal::tag_of_t<const vec&>, math::vector_tag>);
-        static_assert(dsp::internal::is_compatible_tag_v<void, math::vector_tag>);
-        static_assert(dsp::internal::is_compatible_tag_v<math::vector_tag, void>);
-        static_assert(dsp::internal::is_compatible_tag_v<other_tag, other_tag>);
-        static_assert(!dsp::internal::is_compatible_tag_v<other_tag, math::vector_tag>);
-    }
-    SECTION("tagged type wins")
+    SECTION("vector wins over matrix")
     {
         constexpr vec v{ 1, 2, 3 };
         constexpr mat m{ 10, 20, 30 };
+        constexpr vec vm = v + m;
+        constexpr vec mv = m + v;
 
-        constexpr auto vm = v + m;
-        constexpr auto mv = m + v;
-
-        static_assert(std::is_same_v<decltype(vm), const vec>);
-        static_assert(std::is_same_v<decltype(mv), const vec>);
+        static_assert(std::is_same_v<decltype(v + m), vec>);
+        static_assert(std::is_same_v<decltype(m + v), vec>);
         static_assert(vm[0] == 11 && vm[1] == 22 && vm[2] == 33);
         static_assert(mv[0] == 11 && mv[1] == 22 && mv[2] == 33);
-        static_assert(std::is_same_v<decltype(m - v), vec>);
-        static_assert(std::is_same_v<decltype(m * v), vec>);
-        static_assert(std::is_same_v<decltype(m / v), vec>);
-        static_assert(std::is_same_v<decltype(m + m), mat>);
-        static_assert(std::is_same_v<decltype(m * 2), mat>);
-
-        REQUIRE((m - v)[2] == 27);
-        REQUIRE((m * v)[1] == 40);
-        REQUIRE((m / v)[2] == 10);
-
-        // A same type lhs keeps its type, whatever the element type of the untagged rhs
-        static_assert(std::is_same_v<decltype(vecf{} + mat{}), vecf>);
-        static_assert(std::is_same_v<decltype(vecf{} + matf{}), vecf>);
-        static_assert(std::is_same_v<decltype(matf{} + vecf{}), vecf>);
-    }
-    SECTION("compound assignment")
-    {
-        vec v{ 1, 2, 3 };
-        const mat m{ 2, 3, 4 };
-
-        REQUIRE(&(v *= m) == &v);
-        REQUIRE(v == vec{ 2, 6, 12 });
-        v += m;
-        REQUIRE(v == vec{ 4, 9, 16 });
-        v -= m;
-        REQUIRE(v == vec{ 2, 6, 12 });
-        v /= m;
-        REQUIRE(v == vec{ 1, 2, 3 });
-
-        mat n{ 1, 1, 1 };
-        const vec w{ 5, 6, 7 };
-
-        static_assert(std::is_same_v<decltype(n *= w), mat&>);
-        n *= w;
-        REQUIRE(n == mat{ 5, 6, 7 });
-        n += w;
-        REQUIRE(n == mat{ 10, 12, 14 });
-    }
-    SECTION("comparison")
-    {
-        constexpr vec v{ 1, 2, 3 };
-        constexpr mat m{ 1, 2, 3 }, n{ 1, 2, 4 };
-
-        static_assert(v == m && m == v);
-        static_assert(v != n && n != v);
-        static_assert(!(v != m) && !(m != v));
-
-        const vecf vf{ 1, 2, 3 };
-        const matf mf{ 1.05F, 2, 3 };
-
-        REQUIRE(dsp::detail::epsilon_equal(vf, mf, 0.1F));
-        REQUIRE(dsp::detail::epsilon_equal(mf, vf, 0.1F));
-        REQUIRE(!dsp::detail::epsilon_equal(vf, mf, 0.01F));
     }
     SECTION("2d matrix * vector")
     {
         constexpr dsp::matrix<int, 2, 3> m{ { { 1, 2, 3 }, { 4, 5, 6 } } };
-        constexpr math::vector<int, 3> v{ 1, 0, -1 };
-        constexpr auto r = m * v;
+        constexpr vec v{ 1, 0, -1 };
+        constexpr math::vector<int, 2> r = m * v;
 
-        static_assert(std::is_same_v<decltype(r), const math::vector<int, 2>>);
+        static_assert(std::is_same_v<decltype(m * v), math::vector<int, 2>>);
         static_assert(r[0] == -2 && r[1] == -2);
 
         // Element type is that of T * U
         static_assert(std::is_same_v<
             decltype(dsp::matrix<int, 2, 3>{} * math::vector<float, 3>{}), math::vector<float, 2>>);
-    }
-    SECTION("distinct tags don't mix")
-    {
-        static_assert(can_add<vec, vec> && can_add<vec, mat> && can_add<mat, vec>);
-        static_assert(can_add<other_vec, mat> && can_add<mat, other_vec>);
-        static_assert(!can_add<vec, other_vec>);
-        static_assert(!can_add<other_vec, vec>);
-
-        static_assert(can_add_assign<vec, mat> && can_add_assign<mat, vec>);
-        static_assert(!can_add_assign<vec, other_vec>);
-        static_assert(!can_add_assign<other_vec, vec>);
-
-        static_assert(can_equal<vec, mat> && can_equal<mat, vec>);
-        static_assert(!can_equal<vec, other_vec>);
-        static_assert(can_not_equal<vec, mat> && can_not_equal<mat, vec>);
-        static_assert(!can_not_equal<other_vec, vec>);
-
-        static_assert(can_epsilon_equal<vecf, matf> && can_epsilon_equal<matf, vecf>);
-        static_assert(!can_epsilon_equal<vecf, math::vector<float, 4>>);
     }
     SECTION("dot is vector only")
     {

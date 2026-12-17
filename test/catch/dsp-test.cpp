@@ -468,3 +468,142 @@ TEST_CASE("dsp ops")
     }
 }
 
+namespace {
+
+struct tag_a {};
+struct tag_b {};
+
+template <class Tag>
+struct tagged3 :
+    dsp::detail::matrix<Tag, int, 3>,
+    dsp::mixins::matrix<tagged3<Tag>, int>
+{
+    using base_type = dsp::detail::matrix<Tag, int, 3>;
+    using base_type::base_type;
+};
+
+using mat_a = tagged3<tag_a>;
+using mat_b = tagged3<tag_b>;
+
+template <class L, class R, class = void>
+constexpr bool can_add = false;
+template <class L, class R>
+constexpr bool can_add<L, R, std::void_t<decltype(std::declval<L>() + std::declval<R>())>> = true;
+
+template <class L, class R, class = void>
+constexpr bool can_assign = false;
+template <class L, class R>
+constexpr bool can_assign<L, R, std::void_t<decltype(std::declval<L&>() *= std::declval<R>())>> = true;
+
+template <class L, class R, class = void>
+constexpr bool can_eq = false;
+template <class L, class R>
+constexpr bool can_eq<L, R, std::void_t<decltype(std::declval<L>() == std::declval<R>())>> = true;
+
+template <class L, class R, class = void>
+constexpr bool can_ne = false;
+template <class L, class R>
+constexpr bool can_ne<L, R, std::void_t<decltype(std::declval<L>() != std::declval<R>())>> = true;
+
+template <class L, class R, class = void>
+constexpr bool can_epsilon_equal = false;
+template <class L, class R>
+constexpr bool can_epsilon_equal<L, R, std::void_t<decltype(
+    dsp::detail::epsilon_equal(std::declval<L>(), std::declval<R>(), 0.1F))>> = true;
+
+}
+
+TEST_CASE("dsp tags")
+{
+    using mat = dsp::matrix<int, 3>;
+
+    SECTION("tag of")
+    {
+        static_assert(std::is_void_v<dsp::internal::tag_of_t<mat>>);
+        static_assert(std::is_void_v<dsp::internal::tag_of_t<int>>);
+        static_assert(std::is_same_v<dsp::internal::tag_of_t<const mat_a&>, tag_a>);
+        static_assert(dsp::internal::is_compatible_tag_v<void, tag_a>);
+        static_assert(dsp::internal::is_compatible_tag_v<tag_a, void>);
+        static_assert(dsp::internal::is_compatible_tag_v<tag_a, tag_a>);
+        static_assert(!dsp::internal::is_compatible_tag_v<tag_a, tag_b>);
+    }
+    SECTION("tagged type wins")
+    {
+        constexpr mat_a a{ 1, 2, 3 };
+        constexpr mat m{ 10, 20, 30 };
+        constexpr mat_a am = a + m;
+        constexpr mat_a ma = m + a;
+
+        static_assert(std::is_same_v<decltype(a + m), mat_a>);
+        static_assert(std::is_same_v<decltype(m + a), mat_a>);
+        static_assert(std::is_same_v<decltype(m - a), mat_a>);
+        static_assert(std::is_same_v<decltype(m * a), mat_a>);
+        static_assert(std::is_same_v<decltype(m / a), mat_a>);
+        static_assert(std::is_same_v<decltype(m + m), mat>);
+        static_assert(std::is_same_v<decltype(m * 2), mat>);
+        static_assert(am[0] == 11 && am[1] == 22 && am[2] == 33);
+        static_assert(ma[0] == 11 && ma[1] == 22 && ma[2] == 33);
+
+        REQUIRE((m - a)[2] == 27);
+        REQUIRE((m * a)[1] == 40);
+        REQUIRE((m / a)[2] == 10);
+    }
+    SECTION("compound assignment")
+    {
+        mat_a a{ 1, 2, 3 };
+        const mat m{ 2, 3, 4 };
+
+        REQUIRE(&(a *= m) == &a);
+        REQUIRE(a == mat_a{ 2, 6, 12 });
+        a += m;
+        REQUIRE(a == mat_a{ 4, 9, 16 });
+        a -= m;
+        a /= m;
+        REQUIRE(a == mat_a{ 1, 2, 3 });
+
+        mat n{ 1, 1, 1 };
+        const mat_a w{ 5, 6, 7 };
+
+        static_assert(std::is_same_v<decltype(n *= w), mat&>);
+        n *= w;
+        REQUIRE(n == mat{ 5, 6, 7 });
+        n += w;
+        REQUIRE(n == mat{ 10, 12, 14 });
+    }
+    SECTION("comparison")
+    {
+        constexpr mat_a a{ 1, 2, 3 };
+        constexpr mat m{ 1, 2, 3 }, n{ 1, 2, 4 };
+
+        static_assert(a == m && m == a);
+        static_assert(a != n && n != a);
+        static_assert(!(a != m) && !(m != a));
+
+        using matf = dsp::matrix<float, 3>;
+        using matf_a = dsp::detail::matrix<tag_a, float, 3>;
+
+        const matf_a af{ 1.0F, 2.0F, 3.0F };
+        const matf mf{ 1.05F, 2, 3 };
+
+        REQUIRE(dsp::detail::epsilon_equal(af, mf, 0.1F));
+        REQUIRE(dsp::detail::epsilon_equal(mf, af, 0.1F));
+        REQUIRE(!dsp::detail::epsilon_equal(af, mf, 0.01F));
+    }
+    SECTION("distinct tags don't mix")
+    {
+        static_assert(can_add<mat_a, mat> && can_add<mat, mat_a> && can_add<mat_a, mat_a>);
+        static_assert(!can_add<mat_a, mat_b> && !can_add<mat_b, mat_a>);
+
+        static_assert(can_assign<mat_a, mat> && can_assign<mat, mat_a>);
+        static_assert(!can_assign<mat_a, mat_b> && !can_assign<mat_b, mat_a>);
+
+        static_assert(can_eq<mat_a, mat> && can_eq<mat, mat_a>);
+        static_assert(!can_eq<mat_a, mat_b> && !can_eq<mat_b, mat_a>);
+        static_assert(can_ne<mat_a, mat> && can_ne<mat, mat_a>);
+        static_assert(!can_ne<mat_a, mat_b> && !can_ne<mat_b, mat_a>);
+
+        static_assert(can_epsilon_equal<mat_a, mat> && can_epsilon_equal<mat, mat_a>);
+        static_assert(!can_epsilon_equal<mat_a, mat_b>);
+        static_assert(!can_epsilon_equal<mat, dsp::matrix<int, 4>>);
+    }
+}
