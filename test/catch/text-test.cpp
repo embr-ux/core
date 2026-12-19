@@ -186,3 +186,118 @@ TEST_CASE("text: utf8 bounded")
         REQUIRE(s == buf + 3);
     }
 }
+
+#include <estd/string_view.h>
+
+#include <string>
+
+namespace {
+
+// Minimal forward iterator: only *, ++, == and !=
+struct fwd_it
+{
+    const char* p;
+
+    constexpr char operator*() const { return *p; }
+    constexpr fwd_it& operator++() { ++p; return *this; }
+    constexpr bool operator==(fwd_it o) const { return p == o.p; }
+    constexpr bool operator!=(fwd_it o) const { return p != o.p; }
+};
+
+constexpr uint32_t decode(const char* s)
+{
+    return next_codepoint(&s);
+}
+
+constexpr uint32_t decode(const char* s, const char* end)
+{
+    return next_codepoint(&s, end);
+}
+
+constexpr bool constexpr_decode()
+{
+    const char* s = "A\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80";
+
+    if(next_codepoint(&s) != 'A')       return false;
+    if(next_codepoint(&s) != 0xE9)      return false;
+    if(next_codepoint(&s) != 0x20AC)    return false;
+    if(next_codepoint(&s) != 0x1F600)   return false;
+    if(*s != 0)                         return false;
+
+    // Truncated 3-byte sequence at end, bounded
+    const char buf[] = { '\xE2', '\x82', '\xAC' };
+    const char* t = buf;
+    fwd_it f{ buf };
+    fwd_it fend{ buf + 2 };
+
+    if(next_codepoint(&t, buf + 2) != 0xFFFD || t != buf + 1)    return false;
+    if(next_codepoint(&f, fend) != 0xFFFD || f != fwd_it{ buf + 1 })  return false;
+
+    return decode("\xF0\x9F\x98\x80") == 0x1F600 &&
+        decode(buf, buf + 3) == 0x20AC;
+}
+
+static_assert(constexpr_decode(), "next_codepoint is constexpr");
+
+}
+
+TEST_CASE("text: utf8 iterators")
+{
+    SECTION("constexpr")
+    {
+        constexpr uint32_t euro = decode("\xE2\x82\xAC");
+
+        STATIC_REQUIRE(euro == 0x20AC);
+        STATIC_REQUIRE(decode("\xC3") == 0xFFFD);
+    }
+    SECTION("forward iterator")
+    {
+        const char buf[] = { 'A', '\xC3', '\xA9', '\xE2', '\x82', '\xAC',
+            '\xF0', '\x9F', '\x98', '\x80', '\xE2', '\x82' };
+        fwd_it it{ buf };
+        const fwd_it end{ buf + sizeof(buf) };
+
+        REQUIRE(next_codepoint(&it) == 'A');
+        REQUIRE(next_codepoint(&it, end) == 0xE9);
+        REQUIRE(next_codepoint(&it, end) == 0x20AC);
+        REQUIRE(next_codepoint<uint16_t>(&it, end) == 0xFFFD);
+        REQUIRE(it == fwd_it{ buf + 10 });
+        // Truncated at end, one byte at a time
+        REQUIRE(next_codepoint(&it, end) == 0xFFFD);
+        REQUIRE(next_codepoint(&it, end) == 0xFFFD);
+        REQUIRE(it == end);
+    }
+    SECTION("const uint8_t*")
+    {
+        const uint8_t buf[] = { 0xC3, 0xA9, 0xF0, 0x9F, 0x98, 0x80, 0xFF };
+        const uint8_t* s = buf;
+
+        REQUIRE(next_codepoint(&s, buf + sizeof(buf)) == 0xE9);
+        REQUIRE(next_codepoint(&s, buf + sizeof(buf)) == 0x1F600);
+        REQUIRE(next_codepoint(&s, buf + sizeof(buf)) == 0xFFFD);
+        REQUIRE(s == buf + sizeof(buf));
+    }
+    SECTION("estd::string_view::iterator and std::string::const_iterator")
+    {
+        const estd::string_view sv("\xE2\x82\xACZ");
+        estd::string_view::const_iterator v = sv.begin();
+
+        REQUIRE(next_codepoint(&v, sv.end()) == 0x20AC);
+        REQUIRE(next_codepoint(&v, sv.end()) == 'Z');
+        REQUIRE(v == sv.end());
+
+        const std::string str("\xC3\xA9\x80");
+        std::string::const_iterator i = str.begin();
+
+        REQUIRE(next_codepoint(&i, str.end()) == 0xE9);
+        REQUIRE(next_codepoint(&i, str.end()) == 0xFFFD);
+        REQUIRE(i == str.end());
+    }
+    SECTION("signed char bytes")
+    {
+        const char buf[] = { '\xF0', '\x9F', '\x98', '\x80' };
+        const signed char* s = reinterpret_cast<const signed char*>(buf);
+
+        REQUIRE(next_codepoint(&s, s + 4) == 0x1F600);
+    }
+}
