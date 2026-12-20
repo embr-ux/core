@@ -1,0 +1,524 @@
+#include <embr/bits/v2/bits.h>
+
+#include <embr/bits/bits.h>
+
+#include <catch2/catch_all.hpp>
+
+#include <cstdint>
+
+namespace bits = embr::bits::v2;
+
+// Reference: read bit by bit, independent of the implementation
+static uint64_t ref_read(const uint8_t* p, unsigned bit, unsigned n)
+{
+    uint64_t v = 0;
+
+    for(unsigned i = 0; i < n; ++i, ++bit)
+        v = (v << 1) | ((p[bit >> 3] >> (7 - (bit & 7))) & 1);
+
+    return v;
+}
+
+static void ref_write(uint8_t* p, unsigned bit, unsigned n, uint64_t v)
+{
+    for(unsigned i = 0; i < n; ++i, ++bit)
+    {
+        const uint8_t m = uint8_t(1u << (7 - (bit & 7)));
+
+        if((v >> (n - 1 - i)) & 1)   p[bit >> 3] |= m;
+        else                        p[bit >> 3] &= uint8_t(~m);
+    }
+}
+
+static int64_t ref_signed(uint64_t v, unsigned n)
+{
+    if(n == 0)  return 0;
+    if(n < 64 && ((v >> (n - 1)) & 1))   return -int64_t((uint64_t(1) << n) - v);
+    return int64_t(v);
+}
+
+static const uint8_t pattern[] = {
+    0xA5, 0x3C, 0xF0, 0x0F, 0x96, 0x69, 0xC3, 0x5A, 0xE7, 0x1B, 0xD2, 0x84
+};
+
+template <class T>
+static void check_reads()
+{
+    constexpr unsigned width = sizeof(T) * 8;
+
+    for(unsigned bit = 0; bit < 16; ++bit)
+        for(unsigned n = 0; n <= width; ++n)
+        {
+            const uint64_t raw = ref_read(pattern, bit, n);
+            const T got = bits::read<T>(pattern, bit, n);
+
+            if constexpr(estd::numeric_limits<T>::is_signed)
+                REQUIRE(int64_t(got) == ref_signed(raw, n));
+            else
+                REQUIRE(uint64_t(got) == raw);
+        }
+}
+
+template <class T>
+static void check_writes()
+{
+    constexpr unsigned width = sizeof(T) * 8;
+    const uint8_t fills[] = { 0x00, 0xFF, 0xAA, 0x55 };
+
+    for(uint8_t fill : fills)
+        for(unsigned bit = 0; bit < 16; ++bit)
+            for(unsigned n = 0; n <= width; ++n)
+            {
+                uint8_t buf[16], ref[16], orig[16];
+
+                for(unsigned i = 0; i < 16; ++i) buf[i] = ref[i] = orig[i] = fill;
+
+                // Mix of value bits, including high bits above n that must be ignored
+                const uint64_t v = 0xD6B4A39281705E6Full ^ (uint64_t(bit) << 40) ^ n;
+
+                bits::write(buf, bit, n, static_cast<T>(v));
+                ref_write(ref, bit, n, n == 0 ? 0 : v & (~uint64_t(0) >> (64 - n)));
+
+                for(unsigned i = 0; i < 16; ++i) REQUIRE(buf[i] == ref[i]);
+
+                // Bytes outside the span untouched
+                const unsigned first = bit >> 3;
+                const unsigned last = n == 0 ? first : (bit + n - 1) >> 3;
+
+                for(unsigned i = 0; i < 16; ++i)
+                    if(n == 0 || i < first || i > last)  REQUIRE(buf[i] == orig[i]);
+            }
+}
+
+TEST_CASE("bits v2: stateless read")
+{
+    check_reads<uint8_t>();
+    check_reads<uint16_t>();
+    check_reads<uint32_t>();
+    check_reads<uint64_t>();
+    check_reads<int8_t>();
+    check_reads<int16_t>();
+    check_reads<int32_t>();
+    check_reads<int64_t>();
+
+    SECTION("known values")
+    {
+        // pattern: A5 3C = 1010 0101 0011 1100
+        REQUIRE(bits::read<uint8_t>(pattern, 0, 8) == 0xA5);
+        REQUIRE(bits::read<uint16_t>(pattern, 4, 8) == 0x53);
+        REQUIRE(bits::read<uint16_t>(pattern, 4, 12) == 0x53C);
+        REQUIRE(bits::read<uint32_t>(pattern, 0, 0) == 0);
+        REQUIRE(bits::read<int8_t>(pattern, 0, 8) == int8_t(0xA5));
+        REQUIRE(bits::read<int8_t>(pattern, 0, 3) == -3);   // 101
+        REQUIRE(bits::read<int16_t>(pattern, 0, 3) == -3);
+        REQUIRE(bits::read<int8_t>(pattern, 2, 0) == 0);
+    }
+    SECTION("signed min/max per width")
+    {
+        uint8_t buf[4] = {};
+
+        for(unsigned n = 1; n <= 16; ++n)
+        {
+            for(unsigned i = 0; i < 4; ++i) buf[i] = 0;
+            ref_write(buf, 3, n, (uint64_t(1) << (n - 1)));        // 1000...
+            REQUIRE(int64_t(bits::read<int32_t>(buf, 3, n)) == -(int64_t(1) << (n - 1)));
+
+            for(unsigned i = 0; i < 4; ++i) buf[i] = 0;
+            ref_write(buf, 3, n, (uint64_t(1) << (n - 1)) - 1);    // 0111...
+            REQUIRE(int64_t(bits::read<int32_t>(buf, 3, n)) == (int64_t(1) << (n - 1)) - 1);
+        }
+    }
+}
+
+TEST_CASE("bits v2: stateless write")
+{
+    check_writes<uint8_t>();
+    check_writes<uint16_t>();
+    check_writes<uint32_t>();
+    check_writes<uint64_t>();
+    check_writes<int8_t>();
+    check_writes<int16_t>();
+    check_writes<int32_t>();
+
+    SECTION("signed value writes low bits")
+    {
+        uint8_t buf[2] = { 0, 0 };
+
+        bits::write(buf, 2, 5, int8_t(-1));
+        REQUIRE(ref_read(buf, 2, 5) == 0x1F);
+        REQUIRE(ref_read(buf, 0, 2) == 0);
+        REQUIRE(ref_read(buf, 7, 9) == 0);
+    }
+}
+
+TEST_CASE("bits v2: tight buffer")
+{
+    // Exact-size buffers: ASan catches any access past the last spanned byte
+
+    {
+        const uint8_t one[1] = { 0xB4 };
+        REQUIRE(bits::read<uint8_t>(one, 0, 8) == 0xB4);
+        REQUIRE(bits::read<uint8_t>(one, 2, 6) == 0x34);
+        REQUIRE(bits::read<uint8_t>(one, 7, 1) == 0);
+        REQUIRE(bits::read<uint8_t>(one, 3, 0) == 0);
+    }
+    {
+        const uint8_t two[2] = { 0xB4, 0x2D };
+        REQUIRE(bits::read<uint16_t>(two, 4, 8) == 0x42);
+        REQUIRE(bits::read<uint16_t>(two, 1, 15) == 0x342D);
+    }
+    {
+        uint8_t one[1] = { 0x00 };
+        bits::write(one, 1, 6, 0x3F);
+        REQUIRE(one[0] == 0x7E);
+        bits::write(one, 0, 0, 0xFF);
+        REQUIRE(one[0] == 0x7E);
+    }
+    {
+        uint8_t two[2] = { 0xFF, 0xFF };
+        bits::write(two, 4, 12, 0x000);
+        REQUIRE(two[0] == 0xF0);
+        REQUIRE(two[1] == 0x00);
+    }
+}
+
+// constexpr evaluation
+constexpr bool constexpr_io()
+{
+    uint8_t b[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+
+    bits::write(b, 3, 12, 0xA5Cu);
+
+    return bits::read<uint16_t>(b, 3, 12) == 0xA5C &&
+        bits::read<uint8_t>(b, 0, 3) == 0x7 &&
+        bits::read<uint8_t>(b, 15, 1) == 1 &&
+        bits::read<int8_t>(b, 3, 4) == -6 &&
+        bits::read<uint64_t>(b, 1, 30) != 0;
+}
+
+static_assert(constexpr_io());
+
+constexpr bool constexpr_cursor()
+{
+    uint8_t b[8] = {};
+    bits::writer<> w(b);
+
+    w.write(5, 0x15);
+    w.write(7, int8_t(-3));
+    w.align_byte();
+
+    bits::reader<> r(b);
+
+    if(r.template read<uint8_t>(5) != 0x15)   return false;
+    if(r.template read<int8_t>(7) != -3)  return false;
+    if(r.bit_offset() != 4) return false;
+
+    bits::writer<4> w4(b + 3);
+
+    w4.write(0x9);
+    w4.write(0x6);
+    w4.prev();
+
+    bits::reader<4> r4 = bits::reader<4>::at(b + 3, 0);
+
+    if(r4.read() != 0x9 || r4.peek() != 0x6) return false;
+
+    bits::writer<12> w12(b + 4);
+
+    w12.write(uint16_t(0xABC));
+    w12.write(uint16_t(0x123));
+
+    bits::reader<12> r12(b + 4);
+
+    r12.next();
+    r12.advance(-1);
+
+    return r12.template read<uint16_t>() == 0xABC && r12.template read<uint16_t>() == 0x123;
+}
+
+static_assert(constexpr_cursor());
+
+TEST_CASE("bits v2: runtime width cursor")
+{
+    // binfont-style glyph header: adv_w 8, ofs_x 4 signed, ofs_y 4 signed,
+    // box_w 5, box_h 6
+    uint8_t buf[8] = {};
+    bits::writer<> w(buf);
+
+    w.write(8, 0xA3);
+    w.write(4, int8_t(-2));
+    w.write(4, int8_t(5));
+    w.write(5, 17);
+    w.write(6, 40);
+
+    REQUIRE(w.byte_ptr() == buf + 3);
+    REQUIRE(w.bit_offset() == 3);
+
+    bits::reader<> r(buf);
+
+    REQUIRE(r.is_const);
+    REQUIRE(r.template peek<uint8_t>(8) == 0xA3);
+    REQUIRE(r.bit_offset() == 0);
+    REQUIRE(r.template read<uint8_t>(8) == 0xA3);
+    REQUIRE(r.template read<int8_t>(4) == -2);
+    REQUIRE(r.template read<int8_t>(4) == 5);
+    REQUIRE(r.template read<uint8_t>(5) == 17);
+    REQUIRE(r.template read<uint8_t>(6) == 40);
+    REQUIRE(r.byte_ptr() == buf + 3);
+    REQUIRE(r.bit_offset() == 3);
+
+    SECTION("unnormalized constructor and navigation")
+    {
+        bits::reader<> r2(buf, 8 + 4);
+
+        REQUIRE(r2.byte_ptr() == buf + 1);
+        REQUIRE(r2.bit_offset() == 4);
+        REQUIRE(r2.template peek<int8_t>(4) == 5);
+
+        r2.advance(-12);
+        REQUIRE(r2.byte_ptr() == buf);
+        REQUIRE(r2.bit_offset() == 0);
+
+        r2.next(13);
+        REQUIRE(r2.byte_ptr() == buf + 1);
+        REQUIRE(r2.bit_offset() == 5);
+
+        r2.prev(6);
+        REQUIRE(r2.byte_ptr() == buf);
+        REQUIRE(r2.bit_offset() == 7);
+
+        r2.advance(-7);
+        REQUIRE(r2.byte_ptr() == buf);
+        REQUIRE(r2.bit_offset() == 0);
+
+        r2.align_byte();
+        REQUIRE(r2.byte_ptr() == buf);
+
+        r2.next(1).align_byte();
+        REQUIRE(r2.byte_ptr() == buf + 1);
+        REQUIRE(r2.bit_offset() == 0);
+    }
+    SECTION("put does not advance, write does")
+    {
+        bits::writer<> w2(buf + 5);
+
+        w2.put(12, 0xABC);
+        REQUIRE(w2.bit_offset() == 0);
+        REQUIRE(bits::read<uint16_t>(buf + 5, 0, 12) == 0xABC);
+
+        w2.write(12, 0x123);
+        REQUIRE(w2.byte_ptr() == buf + 6);
+        REQUIRE(w2.bit_offset() == 4);
+        REQUIRE(bits::read<uint16_t>(buf + 5, 0, 12) == 0x123);
+    }
+}
+
+TEST_CASE("bits v2: const gating")
+{
+    STATIC_REQUIRE(bits::reader<>::is_const);
+    STATIC_REQUIRE(bits::reader<4>::is_const);
+    STATIC_REQUIRE(bits::reader<12>::is_const);
+    STATIC_REQUIRE(!bits::writer<>::is_const);
+    STATIC_REQUIRE(!bits::writer<2>::is_const);
+    STATIC_REQUIRE(!bits::writer<3>::is_const);
+
+    STATIC_REQUIRE(sizeof(bits::reader<1>) <= 2 * sizeof(void*));
+    STATIC_REQUIRE(sizeof(bits::reader<4>) == sizeof(bits::writer<4>));
+}
+
+template <unsigned Bits>
+static void check_packed()
+{
+    constexpr unsigned mask = (1u << Bits) - 1;
+    constexpr unsigned per_byte = 8 / Bits;
+    uint8_t buf[8];
+
+    for(unsigned i = 0; i < 8; ++i) buf[i] = 0xAA;
+
+    bits::writer<Bits> w(buf);
+
+    REQUIRE(w.shift() == 8 - Bits);
+    REQUIRE(w.bit_offset() == 0);
+
+    for(unsigned i = 0; i < 8 * per_byte; ++i)
+        w.write(uint8_t((i * 3 + 1) & mask));
+
+    for(unsigned i = 0; i < 8 * per_byte; ++i)
+        REQUIRE(ref_read(buf, i * Bits, Bits) == ((i * 3 + 1) & mask));
+
+    bits::reader<Bits> r = bits::reader<Bits>::at(buf, 0);
+
+    for(unsigned i = 0; i < 8 * per_byte; ++i)
+    {
+        REQUIRE(r.byte_ptr() == buf + i / per_byte);
+        REQUIRE(r.bit_offset() == (i % per_byte) * Bits);
+        REQUIRE(r.read() == ((i * 3 + 1) & mask));
+    }
+
+    // Walk backwards across byte boundaries
+    r.prev();
+    for(unsigned i = 8 * per_byte; i-- > 0;)
+    {
+        REQUIRE(r.peek() == ((i * 3 + 1) & mask));
+        if(i != 0)  r.prev();
+    }
+
+    REQUIRE(r.byte_ptr() == buf);
+    REQUIRE(r.bit_offset() == 0);
+
+    r.advance(int(3 * per_byte + 1));
+    REQUIRE(bits::reader<Bits>::at(buf, 3 * per_byte + 1).byte_ptr() == r.byte_ptr());
+    REQUIRE(r.peek() == (((3 * per_byte + 1) * 3 + 1) & mask));
+
+    r.advance(-int(2 * per_byte + 3));
+    {
+        const unsigned i = 3 * per_byte + 1 - (2 * per_byte + 3);
+        REQUIRE(r.byte_ptr() == buf + i / per_byte);
+        REQUIRE(r.bit_offset() == (i % per_byte) * Bits);
+        REQUIRE(r.peek() == ((i * 3 + 1) & mask));
+    }
+
+    r.next(5);
+    r.prev(5);
+
+    // put leaves neighbours alone
+    bits::writer<Bits> p = bits::writer<Bits>::at(buf, 5);
+
+    p.put(0);
+    REQUIRE(ref_read(buf, 5 * Bits, Bits) == 0);
+    REQUIRE(ref_read(buf, 4 * Bits, Bits) == ((4 * 3 + 1) & mask));
+    REQUIRE(ref_read(buf, 6 * Bits, Bits) == ((6 * 3 + 1) & mask));
+    REQUIRE(p.peek() == 0);
+
+    // Element 5 sits in byte 5 * Bits / 8; aligning moves to the next byte
+    // unless it is already leftmost in its byte
+    const uint8_t* aligned = buf + (5 * Bits) / 8 + ((5 % per_byte) != 0);
+
+    p.align_byte();
+    REQUIRE(p.bit_offset() == 0);
+    REQUIRE(p.byte_ptr() == aligned);
+
+    p.align_byte();
+    REQUIRE(p.byte_ptr() == aligned);
+}
+
+TEST_CASE("bits v2: fixed byte-dividing cursor")
+{
+    check_packed<1>();
+    check_packed<2>();
+    check_packed<4>();
+
+    SECTION("signed peek")
+    {
+        const uint8_t b[1] = { 0b1101'0010 };
+        bits::reader<2> r(b);
+
+        REQUIRE(r.template peek<int8_t>() == -1);
+        r.next();
+        REQUIRE(r.template peek<int8_t>() == 1);
+        r.next();
+        REQUIRE(r.template peek<int8_t>() == 0);
+        r.next();
+        REQUIRE(r.template peek<int8_t>() == -2);
+
+        bits::reader<1> r1(b, 0);   // rightmost bit, 0
+        REQUIRE(r1.template peek<int8_t>() == 0);
+    }
+}
+
+template <unsigned Bits>
+static void check_straddle()
+{
+    constexpr uint32_t mask = (1u << Bits) - 1;
+    constexpr unsigned count = 32;
+    uint8_t buf[(count * Bits) / 8 + 2];
+    uint8_t ref[sizeof(buf)];
+
+    for(unsigned i = 0; i < sizeof(buf); ++i) buf[i] = ref[i] = 0x5A;
+
+    bits::writer<Bits> w(buf);
+
+    for(unsigned i = 0; i < count; ++i)
+    {
+        const uint32_t v = (i * 0x9E37 + 0x2B5) & mask;
+
+        w.write(v);
+        ref_write(ref, i * Bits, Bits, v);
+    }
+
+    for(unsigned i = 0; i < sizeof(buf); ++i) REQUIRE(buf[i] == ref[i]);
+
+    bits::reader<Bits> r(buf);
+
+    for(unsigned i = 0; i < count; ++i)
+    {
+        const bits::reader<Bits> a = bits::reader<Bits>::at(buf, i);
+
+        REQUIRE(a.byte_ptr() == r.byte_ptr());
+        REQUIRE(a.bit_offset() == r.bit_offset());
+        REQUIRE(r.bit_offset() == (i * Bits) % 8);
+        REQUIRE(r.template peek<uint16_t>() == ((i * 0x9E37 + 0x2B5) & mask));
+        REQUIRE(r.template read<uint16_t>() == ((i * 0x9E37 + 0x2B5) & mask));
+    }
+
+    for(unsigned i = count; i-- > 0;)
+    {
+        r.prev();
+        REQUIRE(r.template peek<uint16_t>() == ((i * 0x9E37 + 0x2B5) & mask));
+    }
+
+    r.next(20);
+    REQUIRE(r.template peek<uint16_t>() == ((20 * 0x9E37 + 0x2B5) & mask));
+    r.advance(-13);
+    REQUIRE(r.template peek<uint16_t>() == ((7 * 0x9E37 + 0x2B5) & mask));
+    r.prev(7);
+    REQUIRE(r.byte_ptr() == buf);
+    REQUIRE(r.bit_offset() == 0);
+}
+
+TEST_CASE("bits v2: fixed straddling cursor")
+{
+    check_straddle<3>();     // 3-bpp glyph levels
+    check_straddle<6>();
+    check_straddle<12>();    // RGB444 packed pixels
+
+    SECTION("RGB444 round trip")
+    {
+        const uint16_t pixels[] = { 0xF00, 0x0F0, 0x00F, 0xFFF, 0x123, 0xABC, 0x000, 0x842 };
+        uint8_t buf[12] = {};
+        bits::writer<12> w(buf);
+
+        for(uint16_t p : pixels) w.write(p);
+
+        bits::reader<12> r(buf);
+
+        for(uint16_t p : pixels) REQUIRE(r.template read<uint16_t>() == p);
+    }
+    SECTION("3-bpp signed levels")
+    {
+        uint8_t buf[3] = {};
+        bits::writer<3> w(buf);
+
+        w.write(int8_t(-4));
+        w.write(int8_t(3));
+        w.write(int8_t(-1));
+
+        bits::reader<3> r(buf);
+
+        REQUIRE(r.template read<int8_t>() == -4);
+        REQUIRE(r.template read<int8_t>() == 3);
+        REQUIRE(r.template read<int8_t>() == -1);
+    }
+    SECTION("align_byte")
+    {
+        uint8_t buf[4] = {};
+        bits::reader<3> r(buf);
+
+        r.align_byte();
+        REQUIRE(r.byte_ptr() == buf);
+
+        r.next().align_byte();
+        REQUIRE(r.byte_ptr() == buf + 1);
+        REQUIRE(r.bit_offset() == 0);
+    }
+}
