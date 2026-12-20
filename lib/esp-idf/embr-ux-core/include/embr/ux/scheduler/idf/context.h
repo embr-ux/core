@@ -3,7 +3,7 @@
 #include <sdkconfig.h>
 
 #include <embr/ux/scheduler/context.h>
-#include <embr/ux/scheduler/freertos.h>
+#include <embr/ux/scheduler/freertos/notifier.h>
 
 #include <embr/platform/esp-idf/gptimer.h>
 

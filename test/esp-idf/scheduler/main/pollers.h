@@ -3,7 +3,7 @@
 #pragma once
 
 #include <embr/ux/scheduler.h>
-#include <embr/ux/scheduler/idf.h>
+#include <embr/ux/scheduler/idf/context.h>
 
 #include <estd/cstdint.h>
 

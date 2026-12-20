@@ -1,7 +1,7 @@
 // Blinks the board LED every 500 ms from a scheduler loop.  The loop runs
 // right in the main task, which sleeps in wait() between blinks
 #include <embr/ux/scheduler.h>
-#include <embr/ux/scheduler/idf.h>
+#include <embr/ux/scheduler/idf/context.h>
 
 #include <embr/bmgr/dev/led_strip.h>
 
