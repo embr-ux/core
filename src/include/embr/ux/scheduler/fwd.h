@@ -7,9 +7,11 @@
 
 #if defined(__GNUC__) and !defined(__clang__) and FEATURE_EMBR_UX_SCHED_AGGRESSIVE_INLINE
 #define EMBR_UX_SCHED_INLINE inline __attribute__((always_inline, optimize("tree-sra,dse")))
+#define EMBR_UX_SCHED_FLATTEN __attribute__((flatten, optimize("tree-sra,dse")))
 #define EMBR_UX_SCHED_INLINE_FLATTEN inline __attribute__((always_inline, flatten, optimize("tree-sra,dse")))
 #else
 #define EMBR_UX_SCHED_INLINE
+#define EMBR_UX_SCHED_FLATTEN
 #define EMBR_UX_SCHED_INLINE_FLATTEN
 #endif
 

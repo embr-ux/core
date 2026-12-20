@@ -88,16 +88,23 @@ public:
     /// since a bit of 'bit' | 'friend_bits' is set.  Only a snapshot: more
     /// bits may land after
     template <uint32_t friend_bits = 0>
-    uint32_t wait() const
+    EMBR_UX_SCHED_INLINE void wait(uint32_t* value) const
     {
         constexpr uint32_t mask = bit | friend_bits;
-        uint32_t value = 0;
 
         // A notify carrying only bits outside 'mask', other users', wakes us
         // early.  Go back to sleep
-        while(xTaskNotifyWaitIndexed(index, 0, mask, &value, portMAX_DELAY) != pdTRUE ||
-            (value & mask) == 0)
+        while(xTaskNotifyWaitIndexed(index, 0, mask, value, portMAX_DELAY) != pdTRUE ||
+            (*value & mask) == 0)
         {}
+    }
+
+    template <uint32_t friend_bits = 0>
+    uint32_t wait() const
+    {
+        uint32_t value = 0;
+
+        wait<friend_bits>(&value);
 
         return value;
     }
@@ -106,10 +113,9 @@ public:
     /// wait() instead
     /// @return as wait(), or 0 on timeout
     template <uint32_t friend_bits = 0>
-    uint32_t wait(TickType_t timeout) const
+    void wait(TickType_t timeout, uint32_t* value) const
     {
         constexpr uint32_t mask = bit | friend_bits;
-        uint32_t value = 0;
         const TickType_t start = xTaskGetTickCount();
         TickType_t remaining = timeout;
 
@@ -117,16 +123,28 @@ public:
         // early.  Go back to sleep for whatever is left of 'timeout'
         for(;;)
         {
-            if(xTaskNotifyWaitIndexed(index, 0, mask, &value, remaining) == pdTRUE &&
-                (value & mask) != 0)
-                return value;
+            if(xTaskNotifyWaitIndexed(index, 0, mask, value, remaining) == pdTRUE &&
+                (*value & mask) != 0)
+                return;
 
             const TickType_t elapsed = xTaskGetTickCount() - start;
 
-            if(elapsed >= timeout)  return 0;
+            // 20DEC26 MB DEBT: A little more explicit than we need, but safe
+            // probably should return a true/false
+            if(elapsed >= timeout)  { *value = 0; return; }
 
             remaining = timeout - elapsed;
         }
+    }
+
+    template <uint32_t friend_bits = 0>
+    EMBR_UX_SCHED_FLATTEN uint32_t wait(TickType_t timeout) const
+    {
+        uint32_t value = 0;
+
+        wait<friend_bits>(timeout, &value);
+
+        return value;
     }
 
     /// Wakes the loop from task context, e.g. after another task reschedules
