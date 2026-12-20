@@ -11,8 +11,7 @@ namespace embr::bits {
 
 /// Helpers private to v2, kept in their own inline namespace inside
 /// embr::bits::detail (shared with malachi-iot/embr's embr::bits::detail)
-namespace detail {
-inline namespace v2 {
+namespace detail { inline namespace v2 {
 
 /// Smallest unsigned type holding Bits bits
 template <unsigned Bits>

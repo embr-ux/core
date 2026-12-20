@@ -7,8 +7,7 @@
 
 #include <climits>
 
-namespace embr::bits {
-inline namespace v2 {
+namespace embr::bits { inline namespace v2 {
 
 //
 // Runtime width: any n, fields may straddle bytes

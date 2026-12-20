@@ -7,8 +7,7 @@
 
 #include <climits>
 
-namespace embr::bits {
-inline namespace v2 {
+namespace embr::bits { inline namespace v2 {
 
 //
 // Fixed width not dividing a byte (3, 6, 12, ...): elements may straddle bytes

@@ -5,8 +5,7 @@
 #include <estd/type_traits.h>
 
 namespace embr::bits {
-namespace detail {
-inline namespace v2 {
+namespace detail { inline namespace v2 {
 
 namespace cursor_kind {
 

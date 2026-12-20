@@ -7,8 +7,7 @@
 
 #include <climits>
 
-namespace embr::bits {
-inline namespace v2 {
+namespace embr::bits { inline namespace v2 {
 
 //
 // Fixed width dividing a byte (1, 2, 4): one byte, one shift, branchless

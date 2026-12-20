@@ -3,8 +3,7 @@
 #include <estd/cstdint.h>
 #include <estd/type_traits.h>
 
-namespace embr::bits {
-inline namespace v2 {
+namespace embr::bits { inline namespace v2 {
 
 /// Order of bits within each byte.  msb: bit 0 is the most significant bit of
 /// byte 0 (big-endian bit numbering, as LVGL fonts and gl packed views use)

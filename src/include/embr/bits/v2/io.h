@@ -3,8 +3,7 @@
 #include "fwd.h"
 #include "detail/io.h"
 
-namespace embr::bits {
-inline namespace v2 {
+namespace embr::bits { inline namespace v2 {
 
 /// Reads n bits starting at bit 'bit' (MSB-first by default).  Signed T
 /// sign extends from n bits.  n == 0 returns 0
