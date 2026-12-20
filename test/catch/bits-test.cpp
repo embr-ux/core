@@ -7,6 +7,8 @@
 #include <cstdint>
 
 namespace bits = embr::bits::v2;
+template <unsigned Bits>
+using detail_default = embr::bits::detail::v2::default_uint_t<Bits>;
 
 // Reference: read bit by bit, independent of the implementation
 static uint64_t ref_read(const uint8_t* p, unsigned bit, unsigned n)
@@ -520,5 +522,120 @@ TEST_CASE("bits v2: fixed straddling cursor")
         r.next().align_byte();
         REQUIRE(r.byte_ptr() == buf + 1);
         REQUIRE(r.bit_offset() == 0);
+    }
+}
+
+TEST_CASE("bits v2: straddling cursor default value type")
+{
+    SECTION("12-bit defaults to uint16_t")
+    {
+        uint8_t buf[6] = {};
+        bits::writer<12> w(buf);
+
+        w.write(uint16_t(0xABC));
+        w.write(uint16_t(0xF01));
+        w.write(uint16_t(0x800));
+
+        bits::reader<12> c(buf);
+
+        STATIC_REQUIRE(estd::is_same<decltype(c.peek()), uint16_t>::value);
+        STATIC_REQUIRE(estd::is_same<decltype(c.read()), uint16_t>::value);
+        STATIC_REQUIRE(estd::is_same<bits::reader<12>::value_type, uint16_t>::value);
+
+        REQUIRE(c.peek() == 0xABC);
+        REQUIRE(c.read() == 0xABC);
+        REQUIRE(c.read() == 0xF01);
+        REQUIRE(c.peek() == 0x800);
+    }
+    SECTION("16-bit defaults to uint16_t")
+    {
+        uint8_t buf[6] = {};
+        bits::writer<16> w(buf);
+
+        w.write(uint16_t(0xBEEF));
+        w.write(uint16_t(0x8001));
+
+        bits::reader<16> c(buf);
+
+        STATIC_REQUIRE(estd::is_same<decltype(c.peek()), uint16_t>::value);
+        STATIC_REQUIRE(estd::is_same<decltype(c.read()), uint16_t>::value);
+
+        REQUIRE(c.peek() == 0xBEEF);
+        REQUIRE(c.read() == 0xBEEF);
+        REQUIRE(c.read() == 0x8001);
+    }
+    SECTION("24-bit and 32-bit default to uint32_t")
+    {
+        uint8_t buf[12] = {};
+        bits::writer<24> w(buf);
+
+        w.write(uint32_t(0xABCDEF));
+        w.write(uint32_t(0x800001));
+
+        bits::reader<24> c(buf);
+
+        STATIC_REQUIRE(estd::is_same<decltype(c.peek()), uint32_t>::value);
+        STATIC_REQUIRE(estd::is_same<decltype(c.read()), uint32_t>::value);
+        REQUIRE(c.peek() == 0xABCDEF);
+        REQUIRE(c.read() == 0xABCDEF);
+        REQUIRE(c.read() == 0x800001);
+
+        bits::writer<32> w32(buf + 6);
+
+        w32.write(uint32_t(0xDEADBEEF));
+
+        bits::reader<32> c32(buf + 6);
+
+        STATIC_REQUIRE(estd::is_same<decltype(c32.peek()), uint32_t>::value);
+        REQUIRE(c32.read() == 0xDEADBEEF);
+    }
+    SECTION("3-bit still defaults to uint8_t")
+    {
+        STATIC_REQUIRE(estd::is_same<bits::reader<3>::value_type, uint8_t>::value);
+        STATIC_REQUIRE(estd::is_same<detail_default<3>, uint8_t>::value);
+        STATIC_REQUIRE(estd::is_same<detail_default<64>, uint64_t>::value);
+    }
+}
+
+TEST_CASE("bits v2: byte-dividing signed peek into wider T")
+{
+    SECTION("4-bit")
+    {
+        // 1110 1000: -2, -8
+        const uint8_t b[1] = { 0xE8 };
+        bits::reader<4> c(b);
+
+        REQUIRE(c.template peek<int16_t>() == -2);
+        REQUIRE(c.template peek<int32_t>() == -2);
+        REQUIRE(c.template peek<int64_t>() == -2);
+        REQUIRE(c.template peek<int8_t>() == -2);
+
+        c.next();
+        REQUIRE(c.template peek<int16_t>() == -8);
+        REQUIRE(c.template peek<int32_t>() == -8);
+        REQUIRE(c.template read<int32_t>() == -8);
+    }
+    SECTION("2-bit")
+    {
+        // 11 10 01 00: -1, -2, 1, 0
+        const uint8_t b[1] = { 0xE4 };
+        bits::reader<2> c(b);
+
+        REQUIRE(c.template peek<int16_t>() == -1);
+        REQUIRE(c.template peek<int32_t>() == -1);
+        c.next();
+        REQUIRE(c.template peek<int16_t>() == -2);
+        REQUIRE(c.template read<int32_t>() == -2);
+        REQUIRE(c.template peek<int16_t>() == 1);
+        c.next();
+        REQUIRE(c.template peek<int32_t>() == 0);
+    }
+    SECTION("1-bit")
+    {
+        const uint8_t b[1] = { 0x80 };
+        bits::reader<1> c(b);
+
+        REQUIRE(c.template peek<int16_t>() == -1);
+        REQUIRE(c.template peek<int32_t>() == -1);
     }
 }

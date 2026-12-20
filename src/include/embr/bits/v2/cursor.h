@@ -8,6 +8,7 @@
 #include <climits>
 
 namespace embr::bits {
+namespace detail {
 inline namespace v2 {
 
 namespace cursor_kind {
@@ -40,6 +41,13 @@ template <class Ptr>
 inline constexpr bool pointer_is_const =
     estd::is_const<estd::remove_pointer_t<Ptr>>::value;
 
+} // namespace v2
+} // namespace detail
+} // namespace embr::bits
+
+namespace embr::bits {
+inline namespace v2 {
+
 //
 // Runtime width: any n, fields may straddle bytes
 //
@@ -49,7 +57,7 @@ class cursor<Ptr, 0, Order>
 public:
     static constexpr unsigned bits = 0;
     static constexpr bit_order order = Order;
-    static constexpr bool is_const = pointer_is_const<Ptr>;
+    static constexpr bool is_const = detail::v2::pointer_is_const<Ptr>;
 
     using pointer = Ptr;
 
@@ -73,7 +81,7 @@ public:
 
     /// Writes the low n bits of v without moving
     template <class T, class P = Ptr>
-    constexpr when_writable<P> put(unsigned n, T v) const
+    constexpr detail::v2::when_writable<P> put(unsigned n, T v) const
     {
         embr::bits::write<Order>(p_, bit_, n, v);
     }
@@ -85,7 +93,7 @@ public:
         unsigned bit = 0;
 
         bit = bit_;
-        advance_bits(n, bytes, bit);
+        detail::v2::advance_bits(n, bytes, bit);
         p_ += bytes;
         bit_ = uint8_t(bit);
         return *this;
@@ -113,7 +121,7 @@ public:
 
     /// Writes the low n bits of v and moves past them
     template <class T, class P = Ptr>
-    constexpr when_writable<P> write(unsigned n, T v)
+    constexpr detail::v2::when_writable<P> write(unsigned n, T v)
     {
         put(n, v);
         advance(int(n));
@@ -125,12 +133,12 @@ public:
 // access.  Same layout as gl::views::cursor for LAYOUT_SUB_BYTE
 //
 template <class Ptr, unsigned Bits, bit_order Order>
-class cursor<Ptr, Bits, Order, estd::enable_if_t<cursor_kind::divides_byte<Bits>>>
+class cursor<Ptr, Bits, Order, estd::enable_if_t<detail::v2::cursor_kind::divides_byte<Bits>>>
 {
 public:
     static constexpr unsigned bits = Bits;
     static constexpr bit_order order = Order;
-    static constexpr bool is_const = pointer_is_const<Ptr>;
+    static constexpr bool is_const = detail::v2::pointer_is_const<Ptr>;
 
     using pointer = Ptr;
 
@@ -165,13 +173,20 @@ public:
     template <class T = uint8_t>
     constexpr T peek() const
     {
-        return v2_detail::convert<T>(uint8_t((*p_ >> shift_) & mask), Bits);
+        static_assert(detail::v2::is_bit_integer<T>,
+            "T must be an integer type other than bool");
+        static_assert(Bits <= sizeof(T) * CHAR_BIT, "T is too narrow for Bits");
+
+        return detail::v2::convert<T>(uint8_t((*p_ >> shift_) & mask), Bits);
     }
 
     /// Writes the low bits of v to this element without moving
     template <class T, class P = Ptr>
-    constexpr when_writable<P> put(T v) const
+    constexpr detail::v2::when_writable<P> put(T v) const
     {
+        static_assert(detail::v2::is_bit_integer<T>,
+            "T must be an integer type other than bool");
+
         const uint8_t m = uint8_t(mask << shift_);
 
         *p_ = uint8_t((*p_ & ~m) | ((unsigned(uint8_t(v)) & mask) << shift_));
@@ -226,7 +241,7 @@ public:
     }
 
     template <class T, class P = Ptr>
-    constexpr when_writable<P> write(T v)
+    constexpr detail::v2::when_writable<P> write(T v)
     {
         put(v);
         next();
@@ -238,12 +253,12 @@ public:
 //
 template <class Ptr, unsigned Bits, bit_order Order>
 class cursor<Ptr, Bits, Order,
-    estd::enable_if_t<Bits != 0 && !cursor_kind::divides_byte<Bits>>>
+    estd::enable_if_t<Bits != 0 && !detail::v2::cursor_kind::divides_byte<Bits>>>
 {
 public:
     static constexpr unsigned bits = Bits;
     static constexpr bit_order order = Order;
-    static constexpr bool is_const = pointer_is_const<Ptr>;
+    static constexpr bool is_const = detail::v2::pointer_is_const<Ptr>;
 
     using pointer = Ptr;
 
@@ -267,11 +282,18 @@ public:
     constexpr Ptr byte_ptr() const { return p_; }
     constexpr unsigned bit_offset() const { return bit_; }
 
-    template <class T = uint8_t>
-    constexpr T peek() const { return embr::bits::read<T, Order>(p_, bit_, Bits); }
+    using value_type = detail::v2::default_uint_t<Bits>;
+
+    template <class T = value_type>
+    constexpr T peek() const
+    {
+        static_assert(Bits <= sizeof(T) * CHAR_BIT, "T is too narrow for Bits");
+
+        return embr::bits::read<T, Order>(p_, bit_, Bits);
+    }
 
     template <class T, class P = Ptr>
-    constexpr when_writable<P> put(T v) const
+    constexpr detail::v2::when_writable<P> put(T v) const
     {
         embr::bits::write<Order>(p_, bit_, Bits, v);
     }
@@ -283,7 +305,7 @@ public:
         unsigned bit = 0;
 
         bit = bit_;
-        advance_bits(n * int(Bits), bytes, bit);
+        detail::v2::advance_bits(n * int(Bits), bytes, bit);
         p_ += bytes;
         bit_ = uint8_t(bit);
         return *this;
@@ -300,7 +322,7 @@ public:
         return *this;
     }
 
-    template <class T = uint8_t>
+    template <class T = value_type>
     constexpr T read()
     {
         const T v = peek<T>();
@@ -310,7 +332,7 @@ public:
     }
 
     template <class T, class P = Ptr>
-    constexpr when_writable<P> write(T v)
+    constexpr detail::v2::when_writable<P> write(T v)
     {
         put(v);
         next();

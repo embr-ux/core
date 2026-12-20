@@ -9,9 +9,17 @@
 
 namespace embr::bits {
 
-/// Helpers private to v2.  Not named detail so that embr::bits::detail from
-/// malachi-iot/embr stays unambiguous when both are included
-namespace v2_detail {
+/// Helpers private to v2, kept in their own inline namespace inside
+/// embr::bits::detail (shared with malachi-iot/embr's embr::bits::detail)
+namespace detail {
+inline namespace v2 {
+
+/// Smallest unsigned type holding Bits bits
+template <unsigned Bits>
+using default_uint_t =
+    estd::conditional_t<Bits <= 8, uint8_t,
+    estd::conditional_t<Bits <= 16, uint16_t,
+    estd::conditional_t<Bits <= 32, uint32_t, uint64_t>>>;
 
 template <class U>
 inline constexpr unsigned bits_of = sizeof(U) * CHAR_BIT;
@@ -36,12 +44,17 @@ constexpr U sign_extend(U v, unsigned n)
     return U((v ^ sign) - sign);
 }
 
-/// Converts a raw n-bit field to T, sign extending when T is signed
+/// Converts a raw n-bit field in U to T.  Sign extension happens in T's own
+/// unsigned type, so a signed T wider than U still comes out negative
 template <class T, class U>
 constexpr T convert(U v, unsigned n)
 {
     if constexpr(estd::numeric_limits<T>::is_signed)
-        return static_cast<T>(sign_extend(v, n));
+    {
+        using UnsignedT = estd::make_unsigned_t<T>;
+
+        return static_cast<T>(sign_extend<UnsignedT>(static_cast<UnsignedT>(v), n));
+    }
     else
         return static_cast<T>(v);
 }
@@ -149,7 +162,8 @@ struct bit_io<bit_order::msb>
 
 // bit_io<bit_order::lsb> intentionally left undefined for now
 
-} // namespace embr::bits::v2_detail
+} // namespace v2
+} // namespace detail
 
 inline namespace v2 {
 
@@ -159,12 +173,12 @@ inline namespace v2 {
 template <class T, bit_order Order = bit_order::msb>
 constexpr T read(const uint8_t* p, unsigned bit, unsigned n)
 {
-    static_assert(v2_detail::is_bit_integer<T>,
+    static_assert(detail::v2::is_bit_integer<T>,
         "T must be an integer type other than bool");
 
     using U = estd::make_unsigned_t<T>;
 
-    return v2_detail::convert<T>(v2_detail::bit_io<Order>::template read<U>(p, bit, n), n);
+    return detail::v2::convert<T>(detail::v2::bit_io<Order>::template read<U>(p, bit, n), n);
 }
 
 /// Writes the low n bits of value at bit 'bit' (MSB-first by default),
@@ -173,12 +187,12 @@ constexpr T read(const uint8_t* p, unsigned bit, unsigned n)
 template <bit_order Order = bit_order::msb, class T>
 constexpr void write(uint8_t* p, unsigned bit, unsigned n, T value)
 {
-    static_assert(v2_detail::is_bit_integer<T>,
+    static_assert(detail::v2::is_bit_integer<T>,
         "T must be an integer type other than bool");
 
     using U = estd::make_unsigned_t<T>;
 
-    v2_detail::bit_io<Order>::template write<U>(p, bit, n, static_cast<U>(value));
+    detail::v2::bit_io<Order>::template write<U>(p, bit, n, static_cast<U>(value));
 }
 
 }
