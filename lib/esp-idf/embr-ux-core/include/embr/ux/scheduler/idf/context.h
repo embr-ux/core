@@ -56,9 +56,10 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     /// Disarms the gptimer alarm and zeroes armed_, unless already zero
     void disarm();
 
-    /// The prewake window test shared by wait() and wait_any(), once woken
+    /// Identify upcoming target timestamp wanting a spinwait, if any.
+    /// Primarily used in context of prewake.
     /// @return armed_ if now within prewake ahead of it, otherwise zero
-    time_point spin_target() const;
+    time_point next_target() const;
 
     // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
     // out of the alarm ISR

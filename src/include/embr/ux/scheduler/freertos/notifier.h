@@ -138,7 +138,7 @@ public:
 
             const TickType_t elapsed = xTaskGetTickCount() - start;
 
-            if(elapsed >= timeout)  { *value = 0; return false; }
+            if(elapsed >= timeout)  return false;
 
             remaining = timeout - elapsed;
         }
