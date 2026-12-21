@@ -78,6 +78,9 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     }
 
 public:
+    static constexpr UBaseType_t index = freertos::notifier::index;
+    static constexpr uint32_t bit = freertos::notifier::bit;
+
     context() = default;
 
     // The gptimer alarm callback holds a pointer to this context, so it must
@@ -115,7 +118,7 @@ public:
     /// of it, which a caller wanting to run on the mark spins out itself.
     /// Otherwise zero: no prewake, disarmed, already past, or woken further
     /// out than the prewake, e.g. by notify() from another task
-    time_point wait();
+    time_point wait(uint32_t* notified = nullptr);
 
     /// As wait(), but sleeps even when disarmed.  Wakes on anything which
     /// notifies this context: its own alarm or any notify().  "Any" means
@@ -123,7 +126,7 @@ public:
     /// away when arm() found its time already due.  Suits an event-driven
     /// loop which has nothing else to do
     /// @return as wait(), so zero when disarmed
-    time_point wait_any();
+    time_point wait_any(uint32_t* notified = nullptr);
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller.  Wakes a sleeping wait().  One landing while wait() isn't
@@ -143,10 +146,10 @@ public:
     /// @param next esp_timer time, typically from elected()
     void arm(time_point next);
 
-    time_point arm_and_wait()
+    time_point arm_and_wait(uint32_t* notified = nullptr)
     {
         arm(elected());
-        return wait();
+        return wait(notified);
     }
 
     /// Closes the previous pass and opens the next: sleeps until the elected
@@ -154,9 +157,9 @@ public:
     /// scheduled it disarms and returns right away, which makes a busy loop,
     /// so the caller manages the watchdog
     /// @return the new pass's time, as start()
-    time_point cycle()
+    time_point cycle(uint32_t* notified = nullptr)
     {
-        if(now() != none) arm_and_wait();
+        if(now() != none) arm_and_wait(notified);
 
         return start();
     }
@@ -167,6 +170,8 @@ public:
     {
         return context(create_tag{});
     }
+
+    constexpr bool due() const { return due_; }
 };
 
 using periodic = scheduler::periodic<estd::chrono::esp_clock>;

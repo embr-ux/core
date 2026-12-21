@@ -1,0 +1,52 @@
+#pragma once
+
+#include "notifier.h"
+
+namespace embr::ux::scheduler::freertos {
+
+namespace detail {
+
+template <UBaseType_t Index, unsigned Bit>
+template <uint32_t friend_bits>
+uint32_t notifier<Index, Bit>::wait() const
+{
+    constexpr uint32_t mask = bit | friend_bits;
+    uint32_t value = 0;
+
+    // A notify carrying only bits outside 'mask', other users', wakes us
+    // early.  Go back to sleep
+    while(xTaskNotifyWaitIndexed(index, 0, mask, &value, portMAX_DELAY) != pdTRUE ||
+        (value & mask) == 0)
+    {}
+
+    return value;
+}
+
+template <UBaseType_t Index, unsigned Bit>
+template <uint32_t friend_bits>
+uint32_t notifier<Index, Bit>::wait(TickType_t timeout) const
+{
+    constexpr uint32_t mask = bit | friend_bits;
+    uint32_t value = 0;
+    const TickType_t start = xTaskGetTickCount();
+    TickType_t remaining = timeout;
+
+    // A notify carrying only bits outside 'mask', other users', wakes us
+    // early.  Go back to sleep for whatever is left of 'timeout'
+    for(;;)
+    {
+        if(xTaskNotifyWaitIndexed(index, 0, mask, &value, remaining) == pdTRUE &&
+            (value & mask) != 0)
+            return value;
+
+        const TickType_t elapsed = xTaskGetTickCount() - start;
+
+        if(elapsed >= timeout)  return 0;
+
+        remaining = timeout - elapsed;
+    }
+}
+
+}
+
+}

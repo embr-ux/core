@@ -1,14 +1,12 @@
 // Blinks the board LED every 500 ms from a scheduler loop.  The loop runs
 // right in the main task, which sleeps in wait() between blinks
 #include <embr/ux/scheduler.h>
-#include <embr/ux/scheduler/idf/context.h>
+#include <embr/ux/scheduler/idf/context.hpp>
 
 #include <embr/bmgr/dev/led_strip.h>
 
 #include <esp_board_manager.h>
 #include <esp_board_manager_includes.h>
-
-#include <cassert>
 
 using namespace estd::chrono_literals;
 using namespace embr::ux::scheduler;

@@ -88,46 +88,13 @@ public:
     /// since a bit of 'bit' | 'friend_bits' is set.  Only a snapshot: more
     /// bits may land after
     template <uint32_t friend_bits = 0>
-    uint32_t wait() const
-    {
-        constexpr uint32_t mask = bit | friend_bits;
-        uint32_t value = 0;
-
-        // A notify carrying only bits outside 'mask', other users', wakes us
-        // early.  Go back to sleep
-        while(xTaskNotifyWaitIndexed(index, 0, mask, &value, portMAX_DELAY) != pdTRUE ||
-            (value & mask) == 0)
-        {}
-
-        return value;
-    }
+    uint32_t wait() const;
 
     /// As wait(), but gives up once 'timeout' runs out.  To wait forever, use
     /// wait() instead
     /// @return as wait(), or 0 on timeout
     template <uint32_t friend_bits = 0>
-    uint32_t wait(TickType_t timeout) const
-    {
-        constexpr uint32_t mask = bit | friend_bits;
-        uint32_t value = 0;
-        const TickType_t start = xTaskGetTickCount();
-        TickType_t remaining = timeout;
-
-        // A notify carrying only bits outside 'mask', other users', wakes us
-        // early.  Go back to sleep for whatever is left of 'timeout'
-        for(;;)
-        {
-            if(xTaskNotifyWaitIndexed(index, 0, mask, &value, remaining) == pdTRUE &&
-                (value & mask) != 0)
-                return value;
-
-            const TickType_t elapsed = xTaskGetTickCount() - start;
-
-            if(elapsed >= timeout)  return 0;
-
-            remaining = timeout - elapsed;
-        }
-    }
+    uint32_t wait(TickType_t timeout) const;
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller

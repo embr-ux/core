@@ -10,14 +10,4 @@ of LED are supported, and the board's devices decide which one blinks:
 
 If a board has both, the plain LED wins.  Only the chosen LED is initialized.
 
-Defaults to the ESP32-C3-DevKit-RUST-1, whose plain LED is on GPIO7:
-
-```
-pip install esp-bmgr-assist     # once, in your IDF environment
-idf.py set-target esp32c3
-idf.py bmgr -b esp32_c3_devkit_rust_1
-idf.py build flash monitor
-```
-
-Another board: pick one from `idf.py bmgr -l` with one of those devices, e.g.
-`esp32_c3_devkitm_1` for an RGB LED, and set the matching target.
+Prerequisite: relies on [bmgr](https://github.com/espressif/esp-board-manager/blob/f328f3ab954a0757008e8ad7f1011ed50085aa53/esp_board_manager/README.md)
