@@ -62,15 +62,19 @@ struct waited
 };
 
 // wait(), or another of its kind such as wait_any(), under a backstop
-waited timed_wait(context& ctx,
-    context::time_point (context::*w)() = &context::wait,
-    uint64_t backstop_us = 2000000)
+template <class Wait>
+waited timed_wait(context& ctx, Wait w, uint64_t backstop_us = 2000000)
 {
     const backstop b(ctx, backstop_us);
     const int64_t start = esp_timer_get_time();
-    const context::time_point t = (ctx.*w)();
+    const context::time_point t = w(ctx);
 
     return waited{t, esp_timer_get_time() - start};
+}
+
+waited timed_wait(context& ctx, uint64_t backstop_us = 2000000)
+{
+    return timed_wait(ctx, [](context& c) { return c.wait(); }, backstop_us);
 }
 
 }
@@ -186,7 +190,7 @@ TEST_CASE("scheduler idf context")
     {
         ctx.arm(clock::time_point());
 
-        const waited w = timed_wait(ctx, &context::wait_any, 100000);
+        const waited w = timed_wait(ctx, [](context& c) { return c.wait_any(); }, 100000);
 
         INFO("wait_any took " << w.took << " us");
         REQUIRE(w.took > 90000);
@@ -198,7 +202,7 @@ TEST_CASE("scheduler idf context")
     {
         ctx.arm(clock::now() - us(1000));
 
-        const waited w = timed_wait(ctx, &context::wait_any);
+        const waited w = timed_wait(ctx, [](context& c) { return c.wait_any(); });
 
         REQUIRE(w.took < prompt_us);
         REQUIRE(w.t == context::none);

@@ -118,6 +118,7 @@ public:
     /// of it, which a caller wanting to run on the mark spins out itself.
     /// Otherwise zero: no prewake, disarmed, already past, or woken further
     /// out than the prewake, e.g. by notify() from another task
+    /// @param notified if given, receives the wake's notification value.  Start it at 0: left untouched when no wait occurs
     time_point wait(uint32_t* notified = nullptr);
 
     /// As wait(), but sleeps even when disarmed.  Wakes on anything which
@@ -126,6 +127,7 @@ public:
     /// away when arm() found its time already due.  Suits an event-driven
     /// loop which has nothing else to do
     /// @return as wait(), so zero when disarmed
+    /// @param notified if given, receives the wake's notification value.  Start it at 0: left untouched when no wait occurs
     time_point wait_any(uint32_t* notified = nullptr);
 
     /// Wakes the loop from task context, e.g. after another task reschedules
