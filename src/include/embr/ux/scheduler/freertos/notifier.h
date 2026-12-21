@@ -84,73 +84,49 @@ public:
     /// undefined behavior
     /// @tparam friend_bits more bits of this index to wake on and clear along
     /// with 'bit', e.g. those of another user sharing the task.  0, none
-    /// @param value receives the notification value at wake, before clearing.
-    /// Never 0, since a bit of 'bit' | 'friend_bits' is set.  Only a
-    /// snapshot: more bits may land after.  Must not be null
+    /// @return the notification value at wake, before clearing.  Never 0,
+    /// since a bit of 'bit' | 'friend_bits' is set.  Only a snapshot: more
+    /// bits may land after
     template <uint32_t friend_bits = 0>
-    EMBR_UX_SCHED_INLINE void wait(uint32_t* value) const
+    uint32_t wait() const
     {
         constexpr uint32_t mask = bit | friend_bits;
-
-        // DEBT: allow nullptr like FreeRTOS by staging through a local
-        assert(value != nullptr);
+        uint32_t value = 0;
 
         // A notify carrying only bits outside 'mask', other users', wakes us
         // early.  Go back to sleep
-        while(xTaskNotifyWaitIndexed(index, 0, mask, value, portMAX_DELAY) != pdTRUE ||
-            (*value & mask) == 0)
+        while(xTaskNotifyWaitIndexed(index, 0, mask, &value, portMAX_DELAY) != pdTRUE ||
+            (value & mask) == 0)
         {}
-    }
-
-    /// @return the notification value at wake, as wait(uint32_t*)
-    template <uint32_t friend_bits = 0>
-    EMBR_UX_SCHED_FLATTEN uint32_t wait() const
-    {
-        uint32_t value = 0;
-
-        wait<friend_bits>(&value);
 
         return value;
     }
 
     /// As wait(), but gives up once 'timeout' runs out.  To wait forever, use
     /// wait() instead
-    /// @param value receives the notification value at wake, or 0 on timeout.
-    /// Must not be null
-    /// @return true if woken, false on timeout
+    /// @return as wait(), or 0 on timeout
     template <uint32_t friend_bits = 0>
-    bool try_wait_for(TickType_t timeout, uint32_t* value) const
+    uint32_t wait(TickType_t timeout) const
     {
         constexpr uint32_t mask = bit | friend_bits;
+        uint32_t value = 0;
         const TickType_t start = xTaskGetTickCount();
         TickType_t remaining = timeout;
-
-        // DEBT: allow nullptr like FreeRTOS by staging through a local
-        assert(value != nullptr);
 
         // A notify carrying only bits outside 'mask', other users', wakes us
         // early.  Go back to sleep for whatever is left of 'timeout'
         for(;;)
         {
-            if(xTaskNotifyWaitIndexed(index, 0, mask, value, remaining) == pdTRUE &&
-                (*value & mask) != 0)
-                return true;
+            if(xTaskNotifyWaitIndexed(index, 0, mask, &value, remaining) == pdTRUE &&
+                (value & mask) != 0)
+                return value;
 
             const TickType_t elapsed = xTaskGetTickCount() - start;
 
-            if(elapsed >= timeout)  return false;
+            if(elapsed >= timeout)  return 0;
 
             remaining = timeout - elapsed;
         }
-    }
-
-    /// @return true if woken, false on timeout
-    template <uint32_t friend_bits = 0>
-    EMBR_UX_SCHED_FLATTEN bool try_wait_for(TickType_t timeout) const
-    {
-        uint32_t value = 0;
-
-        return try_wait_for<friend_bits>(timeout, &value);
     }
 
     /// Wakes the loop from task context, e.g. after another task reschedules
