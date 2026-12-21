@@ -22,7 +22,7 @@ inline constexpr void advance_bits(int delta, int& bytes, unsigned& bit)
     int b = total / 8;
     int r = total % 8;
 
-    if(r < 0)   { r += 8; --b; }
+    if(r < 0)   { r += 8; --b; }  // negative remainder: make it a floor division
 
     bytes = b;
     bit = unsigned(r);

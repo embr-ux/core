@@ -24,7 +24,7 @@ public:
 
 private:
     Ptr p_;
-    uint8_t bit_;
+    uint8_t bit_;  // bit offset from the MSB of *p_, always 0..7
 
 public:
     /// bit may be any offset from p; it is normalized to p + bit / 8, bit % 8

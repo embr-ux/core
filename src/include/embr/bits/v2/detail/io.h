@@ -28,7 +28,7 @@ template <class U>
 constexpr U low_mask(unsigned n)
 {
     if(n == 0)  return 0;
-    if(n >= bits_of<U>) return U(~U(0));
+    if(n >= bits_of<U>) return U(~U(0));  // U(1) << n would be undefined for n == bits_of<U>
     return U((U(1) << n) - 1);
 }
 
@@ -50,7 +50,7 @@ constexpr T convert(U v, unsigned n)
 {
     if constexpr(estd::numeric_limits<T>::is_signed)
     {
-        using UnsignedT = estd::make_unsigned_t<T>;
+        using UnsignedT = estd::make_unsigned_t<T>;  // widen first so the sign bit lands inside T
 
         return static_cast<T>(sign_extend<UnsignedT>(static_cast<UnsignedT>(v), n));
     }
@@ -83,11 +83,11 @@ struct bit_io<bit_order::msb>
         if(n <= 8)
         {
             // At most two bytes: the field ends at most 7 + 8 bits in
-            unsigned v = unsigned(*p) << 8;
+            unsigned v = unsigned(*p) << 8;  // first byte in the top half of a 16-bit window
 
             if(bit + n > 8) v |= p[1];
 
-            return U(v >> (16 - bit - n)) & low_mask<U>(n);
+            return U(v >> (16 - bit - n)) & low_mask<U>(n);  // moves the field down to the bottom of the window
         }
 
         // Wide fields accumulate in U itself (at least 16 bits here).
@@ -124,7 +124,7 @@ struct bit_io<bit_order::msb>
         {
             // Field placed at the bottom of a 16-bit window starting at *p
             const unsigned v = unsigned(value & low_mask<U>(n)) << (16 - bit - n);
-            const unsigned m = ((1u << n) - 1) << (16 - bit - n);
+            const unsigned m = ((1u << n) - 1) << (16 - bit - n);  // field mask in the same 16-bit window
 
             *p = uint8_t((*p & ~(m >> 8)) | (v >> 8));
 

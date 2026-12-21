@@ -25,7 +25,7 @@ public:
 
 private:
     Ptr p_;
-    uint8_t bit_;
+    uint8_t bit_;  // bit offset from the MSB of *p_, always 0..7
 
 public:
     /// bit may be any offset from p; it is normalized to p + bit / 8, bit % 8
@@ -37,7 +37,7 @@ public:
     /// Element element_index counted from bit 0 of *base
     static constexpr cursor at(Ptr base, unsigned element_index)
     {
-        return cursor(base, element_index * Bits);
+        return cursor(base, element_index * Bits);  // constructor normalizes to byte + bit
     }
 
     constexpr Ptr byte_ptr() const { return p_; }

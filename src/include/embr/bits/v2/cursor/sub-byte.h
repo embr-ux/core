@@ -30,7 +30,7 @@ private:
     static constexpr unsigned left_shift = CHAR_BIT - Bits;
 
     Ptr p_;
-    uint8_t shift_;
+    uint8_t shift_;  // right shift of this element within *p_: left_shift, ..., 0
 
 public:
     /// Starts at the leftmost element of *p

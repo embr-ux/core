@@ -7,7 +7,7 @@ namespace embr::bits { inline namespace v2 {
 
 /// Order of bits within each byte.  msb: bit 0 is the most significant bit of
 /// byte 0 (big-endian bit numbering, as LVGL fonts and gl packed views use)
-enum class bit_order { msb, lsb };
+enum class bit_order { msb, lsb };  // lsb is reserved, bit_io<lsb> not implemented yet
 
 /// Stateful bit cursor.  Bits == 0 is runtime width; Bits 1, 2, 4 are fixed
 /// width and byte-dividing; other Bits > 0 are fixed width and straddling
