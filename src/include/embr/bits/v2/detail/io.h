@@ -59,8 +59,8 @@ constexpr T convert(U v, unsigned n)
 }
 
 template <class T>
-inline constexpr bool is_bit_integer =
-    estd::numeric_limits<T>::is_integer && !estd::is_same<T, bool>::value;
+inline constexpr bool is_integer =
+    estd::numeric_limits<T>::is_integer && !estd::is_same_v<T, bool>;
 
 /// MSB-first primitives.  Bit 'bit' lives in p[bit / 8], counted from the
 /// most significant bit of that byte

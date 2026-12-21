@@ -54,7 +54,7 @@ public:
     template <class T = uint8_t>
     constexpr T peek() const
     {
-        static_assert(detail::v2::is_bit_integer<T>,
+        static_assert(detail::v2::is_integer<T>,
             "T must be an integer type other than bool");
         static_assert(Bits <= sizeof(T) * CHAR_BIT, "T is too narrow for Bits");
 
@@ -65,7 +65,7 @@ public:
     template <class T, class P = Ptr>
     constexpr detail::v2::when_writable<P> put(T v) const
     {
-        static_assert(detail::v2::is_bit_integer<T>,
+        static_assert(detail::v2::is_integer<T>,
             "T must be an integer type other than bool");
 
         const uint8_t m = uint8_t(mask << shift_);

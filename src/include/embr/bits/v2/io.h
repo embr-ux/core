@@ -11,7 +11,7 @@ namespace embr::bits { inline namespace v2 {
 template <class T, bit_order Order = bit_order::msb>
 constexpr T read(const uint8_t* p, unsigned bit, unsigned n)
 {
-    static_assert(detail::v2::is_bit_integer<T>,
+    static_assert(detail::v2::is_integer<T>,
         "T must be an integer type other than bool");
 
     using U = estd::make_unsigned_t<T>;
@@ -25,7 +25,7 @@ constexpr T read(const uint8_t* p, unsigned bit, unsigned n)
 template <bit_order Order = bit_order::msb, class T>
 constexpr void write(uint8_t* p, unsigned bit, unsigned n, T value)
 {
-    static_assert(detail::v2::is_bit_integer<T>,
+    static_assert(detail::v2::is_integer<T>,
         "T must be an integer type other than bool");
 
     using U = estd::make_unsigned_t<T>;
