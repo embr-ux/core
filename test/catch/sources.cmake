@@ -10,4 +10,5 @@ set(SOURCE_FILES
     sequencer-test.cpp
     animator-test.cpp
     text-test.cpp
+    bits-test.cpp
 )
