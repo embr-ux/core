@@ -16,15 +16,12 @@ inline constexpr bool divides_byte = Bits == 1 || Bits == 2 || Bits == 4;
 
 /// Moves a normalized { byte, bit in 0..7 } position by delta bits, which
 /// may be negative.  Floor division keeps the bit offset in 0..7
-inline constexpr void advance_bits(int delta, int& bytes, unsigned& bit)
+inline constexpr void advance_bits(int delta, int* bytes, unsigned* bit)
 {
-    const int total = int(bit) + delta;
+    const int total = int(*bit) + delta;
     // Arithmetic >> 3 and mask give floor division by 8; signed / and % cost a bias or divide
-    const int b = total >> 3;
-    const int r = int(unsigned(total) & 7u);
-
-    bytes = b;
-    bit = unsigned(r);
+    *bytes = total >> 3;
+    *bit = unsigned(total) & 7u;
 }
 
 /// SFINAE gate for mutating methods of writable cursors

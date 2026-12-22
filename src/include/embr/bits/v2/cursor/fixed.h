@@ -68,7 +68,7 @@ public:
         unsigned bit = 0;
 
         bit = bit_;
-        detail::v2::advance_bits(n * int(Bits), bytes, bit);
+        detail::v2::advance_bits(n * int(Bits), &bytes, &bit);
         p_ += bytes;
         bit_ = uint8_t(bit);
         return *this;
