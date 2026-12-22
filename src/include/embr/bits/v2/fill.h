@@ -63,7 +63,7 @@ void fill(uint8_t* p, unsigned bit_off, T value, std::size_t count)
 
         const std::size_t periods = count / per_period;
 
-        detail::v2::fill_periods(p, periods, pattern, period);
+        detail::v2::fill_periods<period>(p, periods, pattern);
         p += periods * period;
         count -= periods * per_period;
     }
