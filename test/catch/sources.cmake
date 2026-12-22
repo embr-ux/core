@@ -6,6 +6,7 @@ set(SOURCE_FILES
     dsp-test.cpp
     extent-test.cpp
     math-test.cpp
+    affine-test.cpp
     scheduler-test.cpp
     sequencer-test.cpp
     animator-test.cpp
