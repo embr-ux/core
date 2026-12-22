@@ -29,6 +29,9 @@ constexpr unsigned period_bytes(unsigned bits) { return bits / gcd(bits, 8); }
 // Runs of period 3 shorter than this store a period at a time
 inline constexpr std::size_t fill_word_min_bytes = 12;
 
+// Shorter runs of other widths are written one element at a time
+inline constexpr std::size_t fill_element_min = 8;
+
 inline bool all_equal(const uint8_t* p, unsigned n)
 {
     for(unsigned i = 1; i < n; ++i)
@@ -37,10 +40,19 @@ inline bool all_equal(const uint8_t* p, unsigned n)
     return true;
 }
 
-// Stores w as the 4 bytes in memory order starting at p
+#if defined(__GNUC__)
+using word_alias [[gnu::may_alias]] = uint32_t;  // a word that may alias anything, for well-defined word stores
+#endif
+
+// Stores w as the 4 bytes in memory order starting at 4-byte aligned p
 inline void store_word(uint8_t* p, uint32_t w)
 {
+#if defined(__GNUC__)
+    // memcpy becomes a call per word on ESP-IDF's xtensa builds
+    *reinterpret_cast<word_alias*>(__builtin_assume_aligned(p, 4)) = w;
+#else
     std::memcpy(p, &w, sizeof(w));
+#endif
 }
 
 // Four bytes in memory order, packed as the word that stores them

@@ -19,10 +19,9 @@ inline constexpr bool divides_byte = Bits == 1 || Bits == 2 || Bits == 4;
 inline constexpr void advance_bits(int delta, int& bytes, unsigned& bit)
 {
     const int total = int(bit) + delta;
-    int b = total / 8;
-    int r = total % 8;
-
-    if(r < 0)   { r += 8; --b; }  // negative remainder: make it a floor division
+    // Arithmetic >> 3 and mask give floor division by 8; signed / and % cost a bias or divide
+    const int b = total >> 3;
+    const int r = int(unsigned(total) & 7u);
 
     bytes = b;
     bit = unsigned(r);

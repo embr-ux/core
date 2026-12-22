@@ -37,6 +37,22 @@ void fill(uint8_t* p, unsigned bit_off, T value, std::size_t count)
     constexpr unsigned period = detail::v2::period_bytes(Bits);
     constexpr unsigned per_period = period * CHAR_BIT / Bits;  // elements in one period
 
+    // Short runs: one element at a time beats building and repeating a pattern
+    if constexpr(period != 1)  // period 1 widths (1, 2, 4, 8) fill whole bytes directly
+    {
+        if(count < detail::v2::fill_element_min)
+        {
+            for(; count != 0; --count)
+            {
+                write<Order>(p, bit_off, Bits, value);
+                bit_off += Bits;
+                p += bit_off >> 3;
+                bit_off &= 7;
+            }
+            return;
+        }
+    }
+
     if(count >= per_period)
     {
         // One period of the value, built from single writes at bit 0

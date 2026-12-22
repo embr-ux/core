@@ -94,10 +94,10 @@ public:
     constexpr cursor& advance(int n)
     {
         const int element = int((left_shift - shift_) / Bits) + n;
-        int bytes = element / int(per_byte);
-        int slot = element % int(per_byte);
-
-        if(slot < 0)    { slot += int(per_byte); --bytes; }
+        // per_byte is 2, 4 or 8: floor division as a shift, floor remainder as a mask
+        constexpr unsigned byte_shift = per_byte == 8 ? 3 : per_byte == 4 ? 2 : 1;
+        const int bytes = element >> byte_shift;
+        const int slot = int(unsigned(element) & (per_byte - 1));
 
         p_ += bytes;
         shift_ = uint8_t(left_shift - unsigned(slot) * Bits);
