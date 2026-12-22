@@ -35,35 +35,35 @@ namespace embr::ux::scheduler::freertos {
 namespace detail {
 
 /// Sleeps and wakes one task through FreeRTOS task notifications, as bit
-/// 'Bit' of the value at notification index 'Index'.  Other bit users may
+/// 'bit_' of the value at notification index 'index_'.  Other bit users may
 /// share the index, working around this one.  Another waiter on the index
 /// consuming or clearing 'bit' is undefined behavior.  The loop task sleeps
 /// in wait(), anyone else, a timer ISR included, wakes it.  Nothing may
 /// notify before the loop task has attached
 ///
-/// Careful with Index 0 on a task which joins threads: esp-idf's
+/// Careful with index_ 0 on a task which joins threads: esp-idf's
 /// pthread_join waits on any notification there, so a bit can end it early
-template <UBaseType_t Index, unsigned Bit>
+template <UBaseType_t index_, unsigned bit_>
 class notifier
 {
-    static_assert(Index < configTASK_NOTIFICATION_ARRAY_ENTRIES,
+    static_assert(index_ < configTASK_NOTIFICATION_ARRAY_ENTRIES,
         "notifier index must be below configTASK_NOTIFICATION_ARRAY_ENTRIES: raise FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES in sdkconfig");
-    static_assert(Bit < 32, "notifier bit must be 0..31");
+    static_assert(bit_ < 32, "notifier bit must be 0..31");
 
     TaskHandle_t task_ = nullptr;
 
-    template <class T, void (*Run)(T&)>
+    template <class T, void (*run)(T&)>
     static void bootstrap(void* arg)
     {
         T& t = *static_cast<T*>(arg);
 
         t.attach();
-        Run(t);
+        run(t);
     }
 
 public:
-    static constexpr UBaseType_t index = Index;
-    static constexpr uint32_t bit = uint32_t(1) << Bit;
+    static constexpr UBaseType_t index = index_;
+    static constexpr uint32_t bit = uint32_t(1) << bit_;
 
     /// Binds the calling task as the one that sleeps in wait() and gets
     /// notified, dropping any 'bit' left from before.  start() does this for
@@ -129,16 +129,16 @@ public:
     }
 
     /// Creates the one tiny bootstrap task, whose only job is to call
-    /// t.attach() then Run(t), the caller's loop.  T is anything with an
+    /// t.attach() then run(t), the caller's loop.  T is anything with an
     /// attach(): a notifier, or a context that forwards it.  't' must outlive
     /// the task.  Any other task creation and lifecycle is up to the caller
     /// @param stack_depth in bytes
     /// @return pdPASS on success
-    template <class T, void (*Run)(T&)>
+    template <class T, void (*run)(T&)>
     static BaseType_t start(T& t, const char* name, uint32_t stack_depth,
         UBaseType_t priority, TaskHandle_t* handle = nullptr)
     {
-        return xTaskCreate(bootstrap<T, Run>, name, stack_depth, &t, priority, handle);
+        return xTaskCreate(bootstrap<T, run>, name, stack_depth, &t, priority, handle);
     }
 };
 

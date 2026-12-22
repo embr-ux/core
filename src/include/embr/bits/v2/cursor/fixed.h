@@ -14,13 +14,13 @@ namespace embr::bits { inline namespace v2 {
 //
 // Fixed width not dividing a byte (3, 6, 12, ...): elements may straddle bytes
 //
-template <class Ptr, unsigned Bits, bit_order Order>
-class cursor<Ptr, Bits, Order,
-    estd::enable_if_t<Bits != 0 && !detail::v2::cursor_kind::divides_byte<Bits>>>
+template <class Ptr, unsigned bits_, bit_order order_>
+class cursor<Ptr, bits_, order_,
+    estd::enable_if_t<bits_ != 0 && !detail::v2::cursor_kind::divides_byte<bits_>>>
 {
 public:
-    static constexpr unsigned bits = Bits;
-    static constexpr bit_order order = Order;
+    static constexpr unsigned bits = bits_;
+    static constexpr bit_order order = order_;
     static constexpr bool is_const = detail::v2::pointer_is_const<Ptr>;
 
     using pointer = Ptr;
@@ -39,36 +39,36 @@ public:
     /// Element element_index counted from bit 0 of *base
     static constexpr cursor at(Ptr base, unsigned element_index)
     {
-        return cursor(base, element_index * Bits);  // constructor normalizes to byte + bit
+        return cursor(base, element_index * bits_);  // constructor normalizes to byte + bit
     }
 
     constexpr Ptr byte_ptr() const { return p_; }
     constexpr unsigned bit_offset() const { return bit_; }
 
-    using value_type = detail::v2::default_uint_t<Bits>;
+    using value_type = detail::v2::default_uint_t<bits_>;
 
     template <class T = value_type>
     constexpr T peek() const
     {
-        static_assert(Bits <= sizeof(T) * CHAR_BIT, "T is too narrow for Bits");
+        static_assert(bits_ <= sizeof(T) * CHAR_BIT, "T is too narrow for bits_");
 
-        return embr::bits::read<T, Order>(p_, bit_, Bits);
+        return embr::bits::read<T, order_>(p_, bit_, bits_);
     }
 
     template <class T, class P = Ptr>
     constexpr detail::v2::when_writable<P> put(T v) const
     {
-        embr::bits::write<Order>(p_, bit_, Bits, v);
+        embr::bits::write<order_>(p_, bit_, bits_, v);
     }
 
-    /// Moves by n elements of Bits bits; n may be negative
+    /// Moves by n elements of bits_ bits; n may be negative
     constexpr cursor& advance(int n)
     {
         int bytes = 0;
         unsigned bit = 0;
 
         bit = bit_;
-        detail::v2::advance_bits(n * int(Bits), &bytes, &bit);
+        detail::v2::advance_bits(n * int(bits_), &bytes, &bit);
         p_ += bytes;
         bit_ = uint8_t(bit);
         return *this;
@@ -105,7 +105,7 @@ public:
     template <class T, class P = Ptr>
     detail::v2::when_writable<P> fill(T v, std::size_t count) const
     {
-        embr::bits::fill<Bits, Order>(p_, bit_, v, count);
+        embr::bits::fill<bits_, order_>(p_, bit_, v, count);
     }
 };
 

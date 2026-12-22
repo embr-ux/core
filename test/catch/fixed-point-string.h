@@ -13,10 +13,10 @@
 
 namespace Catch {
 
-template <unsigned E, unsigned M, embr::dsp::fixed_point_options O, estd::endian En>
-struct StringMaker<embr::dsp::fixed_point<E, M, O, En>>
+template <unsigned E, unsigned M, embr::dsp::fixed_point_options O, estd::endian en>
+struct StringMaker<embr::dsp::fixed_point<E, M, O, en>>
 {
-    static std::string convert(const embr::dsp::fixed_point<E, M, O, En>& v)
+    static std::string convert(const embr::dsp::fixed_point<E, M, O, en>& v)
     {
         // Widened so 8 bit raw values print as numbers, not chars
         const long long raw = v.value();

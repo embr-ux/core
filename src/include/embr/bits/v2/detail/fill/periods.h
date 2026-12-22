@@ -36,30 +36,30 @@ inline bool all_equal(const uint8_t* p, unsigned n)
 }
 
 // Direct byte loop for short runs, avoiding a memcpy call per period
-template <unsigned Period>
+template <unsigned period>
 inline void fill_bytes(uint8_t* p, std::size_t periods, const uint8_t* pattern)
 {
-    for(; periods != 0; --periods, p += Period)
+    for(; periods != 0; --periods, p += period)
     {
-        for(unsigned i = 0; i < Period; ++i)
+        for(unsigned i = 0; i < period; ++i)
             p[i] = pattern[i];
     }
 }
 
 // Prepopulates a small uint8_t stack buffer with tiled periods and copies in chunks
-// Beats per-period memcpy for Period >= 4, especially at -Os and on Xtensa
-template <unsigned Period>
+// Beats per-period memcpy for period >= 4, especially at -Os and on Xtensa
+template <unsigned period>
 inline void fill_buffered(uint8_t* p, std::size_t n, const uint8_t* pattern)
 {
-    constexpr unsigned chunk_periods = fill_buf_bytes / Period;
-    constexpr std::size_t chunk = chunk_periods * Period;
+    constexpr unsigned chunk_periods = fill_buf_bytes / period;
+    constexpr std::size_t chunk = chunk_periods * period;
 
     alignas(4) uint8_t buf[chunk];
     uint8_t* bp = buf;
 
-    for(unsigned k = 0; k < chunk_periods; ++k, bp += Period)
+    for(unsigned k = 0; k < chunk_periods; ++k, bp += period)
     {
-        for(unsigned i = 0; i < Period; ++i)
+        for(unsigned i = 0; i < period; ++i)
             bp[i] = pattern[i];
     }
 
@@ -70,27 +70,27 @@ inline void fill_buffered(uint8_t* p, std::size_t n, const uint8_t* pattern)
         std::memcpy(p, buf, n);
 }
 
-// Repeats pattern[0..Period) over 'periods' periods starting at byte-aligned p
-template <unsigned Period>
+// Repeats pattern[0..period) over 'periods' periods starting at byte-aligned p
+template <unsigned period>
 inline void fill_periods(uint8_t* p, std::size_t periods, const uint8_t* pattern)
 {
-    const std::size_t n = periods * Period;
+    const std::size_t n = periods * period;
 
     if(n == 0)  return;
 
-    if constexpr(Period == 1)
+    if constexpr(period == 1)
     {
         std::memset(p, pattern[0], n);
         return;
     }
 
-    if(all_equal(pattern, Period))
+    if(all_equal(pattern, period))
     {
         std::memset(p, pattern[0], n);
         return;
     }
 
-    if constexpr(Period == 2)
+    if constexpr(period == 2)
     {
         if(n >= fill_word_min_bytes)
         {
@@ -98,7 +98,7 @@ inline void fill_periods(uint8_t* p, std::size_t periods, const uint8_t* pattern
             return;
         }
     }
-    else if constexpr(Period == 3)
+    else if constexpr(period == 3)
     {
         if(n >= fill_word_min_bytes)
         {
@@ -106,18 +106,18 @@ inline void fill_periods(uint8_t* p, std::size_t periods, const uint8_t* pattern
             return;
         }
     }
-    else if constexpr(Period <= fill_buf_bytes / 2)
+    else if constexpr(period <= fill_buf_bytes / 2)
     {
-        constexpr std::size_t chunk = (fill_buf_bytes / Period) * Period;
+        constexpr std::size_t chunk = (fill_buf_bytes / period) * period;
 
         if(n >= chunk)
         {
-            fill_buffered<Period>(p, n, pattern);
+            fill_buffered<period>(p, n, pattern);
             return;
         }
     }
 
-    fill_bytes<Period>(p, periods, pattern);
+    fill_bytes<period>(p, periods, pattern);
 }
 
 } // namespace embr::bits::detail::v2

@@ -14,12 +14,12 @@ namespace embr::bits {
 /// embr::bits::detail (shared with malachi-iot/embr's embr::bits::detail)
 namespace detail { inline namespace v2 {
 
-/// Smallest unsigned type holding Bits bits
-template <unsigned Bits>
+/// Smallest unsigned type holding bits bits
+template <unsigned bits>
 using default_uint_t =
-    estd::conditional_t<Bits <= 8, uint8_t,
-    estd::conditional_t<Bits <= 16, uint16_t,
-    estd::conditional_t<Bits <= 32, uint32_t, uint64_t>>>;
+    estd::conditional_t<bits <= 8, uint8_t,
+    estd::conditional_t<bits <= 16, uint16_t,
+    estd::conditional_t<bits <= 32, uint32_t, uint64_t>>>;
 
 template <class U>
 inline constexpr unsigned bits_of = sizeof(U) * CHAR_BIT;
@@ -65,7 +65,7 @@ inline constexpr bool is_integer =
 
 /// MSB-first primitives.  Bit 'bit' lives in p[bit / 8], counted from the
 /// most significant bit of that byte
-template <bit_order Order>
+template <bit_order order>
 struct bit_io;
 
 template <>

@@ -8,8 +8,8 @@
 #include <cstring>
 
 namespace bits = embr::bits::v2;
-template <unsigned Bits>
-using detail_default = embr::bits::detail::v2::default_uint_t<Bits>;
+template <unsigned bits>
+using detail_default = embr::bits::detail::v2::default_uint_t<bits>;
 
 // Reference: read bit by bit, independent of the implementation
 static uint64_t ref_read(const uint8_t* p, unsigned bit, unsigned n)
@@ -329,32 +329,32 @@ TEST_CASE("bits v2: const gating")
     STATIC_REQUIRE(sizeof(bits::reader<4>) == sizeof(bits::writer<4>));
 }
 
-template <unsigned Bits>
+template <unsigned bits>
 static void check_packed()
 {
-    constexpr unsigned mask = (1u << Bits) - 1;
-    constexpr unsigned per_byte = 8 / Bits;
+    constexpr unsigned mask = (1u << bits) - 1;
+    constexpr unsigned per_byte = 8 / bits;
     uint8_t buf[8];
 
     for(unsigned i = 0; i < 8; ++i) buf[i] = 0xAA;
 
-    bits::writer<Bits> w(buf);
+    bits::writer<bits> w(buf);
 
-    REQUIRE(w.shift() == 8 - Bits);
+    REQUIRE(w.shift() == 8 - bits);
     REQUIRE(w.bit_offset() == 0);
 
     for(unsigned i = 0; i < 8 * per_byte; ++i)
         w.write(uint8_t((i * 3 + 1) & mask));
 
     for(unsigned i = 0; i < 8 * per_byte; ++i)
-        REQUIRE(ref_read(buf, i * Bits, Bits) == ((i * 3 + 1) & mask));
+        REQUIRE(ref_read(buf, i * bits, bits) == ((i * 3 + 1) & mask));
 
-    bits::reader<Bits> r = bits::reader<Bits>::at(buf, 0);
+    bits::reader<bits> r = bits::reader<bits>::at(buf, 0);
 
     for(unsigned i = 0; i < 8 * per_byte; ++i)
     {
         REQUIRE(r.byte_ptr() == buf + i / per_byte);
-        REQUIRE(r.bit_offset() == (i % per_byte) * Bits);
+        REQUIRE(r.bit_offset() == (i % per_byte) * bits);
         REQUIRE(r.read() == ((i * 3 + 1) & mask));
     }
 
@@ -370,14 +370,14 @@ static void check_packed()
     REQUIRE(r.bit_offset() == 0);
 
     r.advance(int(3 * per_byte + 1));
-    REQUIRE(bits::reader<Bits>::at(buf, 3 * per_byte + 1).byte_ptr() == r.byte_ptr());
+    REQUIRE(bits::reader<bits>::at(buf, 3 * per_byte + 1).byte_ptr() == r.byte_ptr());
     REQUIRE(r.peek() == (((3 * per_byte + 1) * 3 + 1) & mask));
 
     r.advance(-int(2 * per_byte + 3));
     {
         const unsigned i = 3 * per_byte + 1 - (2 * per_byte + 3);
         REQUIRE(r.byte_ptr() == buf + i / per_byte);
-        REQUIRE(r.bit_offset() == (i % per_byte) * Bits);
+        REQUIRE(r.bit_offset() == (i % per_byte) * bits);
         REQUIRE(r.peek() == ((i * 3 + 1) & mask));
     }
 
@@ -385,17 +385,17 @@ static void check_packed()
     r.prev(5);
 
     // put leaves neighbours alone
-    bits::writer<Bits> p = bits::writer<Bits>::at(buf, 5);
+    bits::writer<bits> p = bits::writer<bits>::at(buf, 5);
 
     p.put(0);
-    REQUIRE(ref_read(buf, 5 * Bits, Bits) == 0);
-    REQUIRE(ref_read(buf, 4 * Bits, Bits) == ((4 * 3 + 1) & mask));
-    REQUIRE(ref_read(buf, 6 * Bits, Bits) == ((6 * 3 + 1) & mask));
+    REQUIRE(ref_read(buf, 5 * bits, bits) == 0);
+    REQUIRE(ref_read(buf, 4 * bits, bits) == ((4 * 3 + 1) & mask));
+    REQUIRE(ref_read(buf, 6 * bits, bits) == ((6 * 3 + 1) & mask));
     REQUIRE(p.peek() == 0);
 
-    // Element 5 sits in byte 5 * Bits / 8; aligning moves to the next byte
+    // Element 5 sits in byte 5 * bits / 8; aligning moves to the next byte
     // unless it is already leftmost in its byte
-    const uint8_t* aligned = buf + (5 * Bits) / 8 + ((5 % per_byte) != 0);
+    const uint8_t* aligned = buf + (5 * bits) / 8 + ((5 % per_byte) != 0);
 
     p.align_byte();
     REQUIRE(p.bit_offset() == 0);
@@ -429,37 +429,37 @@ TEST_CASE("bits v2: fixed byte-dividing cursor")
     }
 }
 
-template <unsigned Bits>
+template <unsigned bits>
 static void check_straddle()
 {
-    constexpr uint32_t mask = (1u << Bits) - 1;
+    constexpr uint32_t mask = (1u << bits) - 1;
     constexpr unsigned count = 32;
-    uint8_t buf[(count * Bits) / 8 + 2];
+    uint8_t buf[(count * bits) / 8 + 2];
     uint8_t ref[sizeof(buf)];
 
     for(unsigned i = 0; i < sizeof(buf); ++i) buf[i] = ref[i] = 0x5A;
 
-    bits::writer<Bits> w(buf);
+    bits::writer<bits> w(buf);
 
     for(unsigned i = 0; i < count; ++i)
     {
         const uint32_t v = (i * 0x9E37 + 0x2B5) & mask;
 
         w.write(v);
-        ref_write(ref, i * Bits, Bits, v);
+        ref_write(ref, i * bits, bits, v);
     }
 
     for(unsigned i = 0; i < sizeof(buf); ++i) REQUIRE(buf[i] == ref[i]);
 
-    bits::reader<Bits> r(buf);
+    bits::reader<bits> r(buf);
 
     for(unsigned i = 0; i < count; ++i)
     {
-        const bits::reader<Bits> a = bits::reader<Bits>::at(buf, i);
+        const bits::reader<bits> a = bits::reader<bits>::at(buf, i);
 
         REQUIRE(a.byte_ptr() == r.byte_ptr());
         REQUIRE(a.bit_offset() == r.bit_offset());
-        REQUIRE(r.bit_offset() == (i * Bits) % 8);
+        REQUIRE(r.bit_offset() == (i * bits) % 8);
         REQUIRE(r.template peek<uint16_t>() == ((i * 0x9E37 + 0x2B5) & mask));
         REQUIRE(r.template read<uint16_t>() == ((i * 0x9E37 + 0x2B5) & mask));
     }
@@ -648,7 +648,7 @@ static void ref_fill(uint8_t* p, unsigned bit_off, unsigned bits, uint64_t v, st
         ref_write(p, bit_off + unsigned(i) * bits, bits, v & (bits >= 64 ? ~uint64_t(0) : (uint64_t(1) << bits) - 1));
 }
 
-template <unsigned Bits>
+template <unsigned bits>
 static void check_fill_width()
 {
     const uint64_t values[] = {
@@ -668,16 +668,16 @@ static void check_fill_width()
 
         uint8_t* b = buf + 1;  // canary bytes on both sides
         uint8_t* r = ref + 1;
-        const unsigned bit_off = start * Bits % 8 + (start % 3) * 8;
+        const unsigned bit_off = start * bits % 8 + (start % 3) * 8;
 
-        bits::fill<Bits>(b, bit_off, raw, count);
-        ref_fill(r, bit_off, Bits, raw, count);
+        bits::fill<bits>(b, bit_off, raw, count);
+        ref_fill(r, bit_off, bits, raw, count);
 
         for(std::size_t i = 0; i < N + 2; ++i)
         {
             if(buf[i] != ref[i])
             {
-                INFO("Bits " << Bits << " value " << raw << " count " << count << " bit_off " << bit_off << " byte " << i);
+                INFO("bits " << bits << " value " << raw << " count " << count << " bit_off " << bit_off << " byte " << i);
                 REQUIRE(buf[i] == ref[i]);
             }
         }

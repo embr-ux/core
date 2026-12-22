@@ -12,12 +12,12 @@ namespace embr::bits { inline namespace v2 {
 //
 // Runtime width: any n, fields may straddle bytes
 //
-template <class Ptr, bit_order Order>
-class cursor<Ptr, 0, Order>
+template <class Ptr, bit_order order_>
+class cursor<Ptr, 0, order_>
 {
 public:
     static constexpr unsigned bits = 0;
-    static constexpr bit_order order = Order;
+    static constexpr bit_order order = order_;
     static constexpr bool is_const = detail::v2::pointer_is_const<Ptr>;
 
     using pointer = Ptr;
@@ -38,13 +38,13 @@ public:
 
     /// Reads n bits without moving
     template <class T>
-    constexpr T peek(unsigned n) const { return embr::bits::read<T, Order>(p_, bit_, n); }
+    constexpr T peek(unsigned n) const { return embr::bits::read<T, order_>(p_, bit_, n); }
 
     /// Writes the low n bits of v without moving
     template <class T, class P = Ptr>
     constexpr detail::v2::when_writable<P> put(unsigned n, T v) const
     {
-        embr::bits::write<Order>(p_, bit_, n, v);
+        embr::bits::write<order_>(p_, bit_, n, v);
     }
 
     /// Moves by n bits; n may be negative

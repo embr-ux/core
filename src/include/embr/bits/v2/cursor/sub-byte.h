@@ -15,21 +15,21 @@ namespace embr::bits { inline namespace v2 {
 // Fixed width dividing a byte (1, 2, 4): one byte, one shift, branchless
 // access.  Same layout as gl::views::cursor for LAYOUT_SUB_BYTE
 //
-template <class Ptr, unsigned Bits, bit_order Order>
-class cursor<Ptr, Bits, Order, estd::enable_if_t<detail::v2::cursor_kind::divides_byte<Bits>>>
+template <class Ptr, unsigned bits_, bit_order order_>
+class cursor<Ptr, bits_, order_, estd::enable_if_t<detail::v2::cursor_kind::divides_byte<bits_>>>
 {
 public:
-    static constexpr unsigned bits = Bits;
-    static constexpr bit_order order = Order;
+    static constexpr unsigned bits = bits_;
+    static constexpr bit_order order = order_;
     static constexpr bool is_const = detail::v2::pointer_is_const<Ptr>;
 
     using pointer = Ptr;
 
 private:
-    static constexpr unsigned per_byte = CHAR_BIT / Bits;
-    static constexpr unsigned mask = (1u << Bits) - 1;
+    static constexpr unsigned per_byte = CHAR_BIT / bits_;
+    static constexpr unsigned mask = (1u << bits_) - 1;
     // Shift of the leftmost element in a byte; the rightmost is 0
-    static constexpr unsigned left_shift = CHAR_BIT - Bits;
+    static constexpr unsigned left_shift = CHAR_BIT - bits_;
 
     Ptr p_;
     uint8_t shift_;  // right shift of this element within *p_: left_shift, ..., 0
@@ -45,7 +45,7 @@ public:
     static constexpr cursor at(Ptr base, unsigned element_index)
     {
         return cursor(base + element_index / per_byte,
-            left_shift - (element_index % per_byte) * Bits);
+            left_shift - (element_index % per_byte) * bits_);
     }
 
     constexpr Ptr byte_ptr() const { return p_; }
@@ -58,9 +58,9 @@ public:
     {
         static_assert(detail::v2::is_integer<T>,
             "T must be an integer type other than bool");
-        static_assert(Bits <= sizeof(T) * CHAR_BIT, "T is too narrow for Bits");
+        static_assert(bits_ <= sizeof(T) * CHAR_BIT, "T is too narrow for bits_");
 
-        return detail::v2::convert<T>(uint8_t((*p_ >> shift_) & mask), Bits);
+        return detail::v2::convert<T>(uint8_t((*p_ >> shift_) & mask), bits_);
     }
 
     /// Writes the low bits of v to this element without moving
@@ -78,14 +78,14 @@ public:
     constexpr cursor& next()
     {
         if(shift_ == 0) { ++p_; shift_ = uint8_t(left_shift); }
-        else            shift_ = uint8_t(shift_ - Bits);
+        else            shift_ = uint8_t(shift_ - bits_);
         return *this;
     }
 
     constexpr cursor& prev()
     {
         if(shift_ == left_shift)    { --p_; shift_ = 0; }
-        else                        shift_ = uint8_t(shift_ + Bits);
+        else                        shift_ = uint8_t(shift_ + bits_);
         return *this;
     }
 
@@ -93,14 +93,14 @@ public:
     /// element offset from this byte's leftmost element picks byte and slot
     constexpr cursor& advance(int n)
     {
-        const int element = int((left_shift - shift_) / Bits) + n;
+        const int element = int((left_shift - shift_) / bits_) + n;
         // per_byte is 2, 4 or 8: floor division as a shift, floor remainder as a mask
         constexpr unsigned byte_shift = per_byte == 8 ? 3 : per_byte == 4 ? 2 : 1;
         const int bytes = element >> byte_shift;
         const unsigned slot = unsigned(element) & (per_byte - 1);
 
         p_ += bytes;
-        shift_ = uint8_t(left_shift - slot * Bits);
+        shift_ = uint8_t(left_shift - slot * bits_);
         return *this;
     }
 
@@ -134,7 +134,7 @@ public:
     template <class T, class P = Ptr>
     detail::v2::when_writable<P> fill(T v, std::size_t count) const
     {
-        embr::bits::fill<Bits, Order>(p_, left_shift - shift_, v, count);
+        embr::bits::fill<bits_, order_>(p_, left_shift - shift_, v, count);
     }
 };
 

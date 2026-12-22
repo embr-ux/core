@@ -9,8 +9,8 @@ namespace detail { inline namespace v2 {
 
 namespace cursor_kind {
 
-template <unsigned Bits>
-inline constexpr bool divides_byte = Bits == 1 || Bits == 2 || Bits == 4;
+template <unsigned bits>
+inline constexpr bool divides_byte = bits == 1 || bits == 2 || bits == 4;
 
 }
 
