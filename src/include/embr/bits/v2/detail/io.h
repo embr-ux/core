@@ -80,12 +80,12 @@ struct bit_io<bit_order::msb>
         p += bit >> 3;
         bit &= 7;
 
-        if(n <= 8)
+        if(bit + n <= 16)
         {
-            // At most two bytes: the field ends at most 7 + 8 bits in
-            unsigned v = unsigned(*p) << 8;  // first byte in the top half of a 16-bit window
+            // One or two bytes: a 16-bit big-endian window starting at *p
+            unsigned v = unsigned(*p) << 8;  // first byte in the top half of the window
 
-            if(bit + n > 8) v |= p[1];
+            if(bit + n > 8) v |= p[1];  // second byte only when the field reaches it
 
             return U(v >> (16 - bit - n)) & low_mask<U>(n);  // moves the field down to the bottom of the window
         }
@@ -120,15 +120,16 @@ struct bit_io<bit_order::msb>
         p += bit >> 3;
         bit &= 7;
 
-        if(n <= 8)
+        if(bit + n <= 16)
         {
             // Field placed at the bottom of a 16-bit window starting at *p
-            const unsigned v = unsigned(value & low_mask<U>(n)) << (16 - bit - n);
-            const unsigned m = ((1u << n) - 1) << (16 - bit - n);  // field mask in the same 16-bit window
+            const unsigned shift = 16 - bit - n;
+            const unsigned v = unsigned(value & low_mask<U>(n)) << shift;
+            const unsigned m = unsigned(low_mask<uint16_t>(n)) << shift;  // field mask in the same 16-bit window
 
             *p = uint8_t((*p & ~(m >> 8)) | (v >> 8));
 
-            if(bit + n > 8) p[1] = uint8_t((p[1] & ~m) | v);
+            if(bit + n > 8) p[1] = uint8_t((p[1] & ~m) | v);  // second byte only when the field reaches it
             return;
         }
 

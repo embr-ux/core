@@ -5,6 +5,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <cstdint>
+#include <cstring>
 
 namespace bits = embr::bits::v2;
 template <unsigned Bits>
@@ -637,5 +638,157 @@ TEST_CASE("bits v2: byte-dividing signed peek into wider T")
 
         REQUIRE(c.template peek<int16_t>() == -1);
         REQUIRE(c.template peek<int32_t>() == -1);
+    }
+}
+
+// Model for fills: set count elements starting at element index, bit by bit
+static void ref_fill(uint8_t* p, unsigned bit_off, unsigned bits, uint64_t v, std::size_t count)
+{
+    for(std::size_t i = 0; i < count; ++i)
+        ref_write(p, bit_off + unsigned(i) * bits, bits, v & (bits >= 64 ? ~uint64_t(0) : (uint64_t(1) << bits) - 1));
+}
+
+template <unsigned Bits>
+static void check_fill_width()
+{
+    const uint64_t values[] = {
+        0, ~uint64_t(0), 0x5555555555555555ull, 0xAAAAAAAAAAAAAAAAull,
+        0x123456789ABCDEFull, 0xFFF, 0x321
+    };
+    const std::size_t counts[] = { 0, 1, 2, 3, 5, 8, 13, 40, 100, 257 };
+
+    for(uint64_t raw : values)
+    for(std::size_t count : counts)
+    for(unsigned start = 0; start < 16; ++start)
+    {
+        constexpr std::size_t N = 1024;
+        uint8_t buf[N + 2], ref[N + 2];
+
+        for(std::size_t i = 0; i < N + 2; ++i) buf[i] = ref[i] = uint8_t(0xC3 ^ i);
+
+        uint8_t* b = buf + 1;  // canary bytes on both sides
+        uint8_t* r = ref + 1;
+        const unsigned bit_off = start * Bits % 8 + (start % 3) * 8;
+
+        bits::fill<Bits>(b, bit_off, raw, count);
+        ref_fill(r, bit_off, Bits, raw, count);
+
+        for(std::size_t i = 0; i < N + 2; ++i)
+        {
+            if(buf[i] != ref[i])
+            {
+                INFO("Bits " << Bits << " value " << raw << " count " << count << " bit_off " << bit_off << " byte " << i);
+                REQUIRE(buf[i] == ref[i]);
+            }
+        }
+    }
+}
+
+TEST_CASE("bits v2: span fill")
+{
+    check_fill_width<1>();
+    check_fill_width<2>();
+    check_fill_width<3>();
+    check_fill_width<4>();
+    check_fill_width<5>();
+    check_fill_width<6>();
+    check_fill_width<8>();
+    check_fill_width<12>();
+    check_fill_width<16>();
+    check_fill_width<24>();
+
+    SECTION("signed values use low bits")
+    {
+        uint8_t buf[16] = {}, ref[16] = {};
+
+        bits::fill<12>(buf, 4, int16_t(-1), 7);
+        ref_fill(ref, 4, 12, 0xFFF, 7);
+        for(int i = 0; i < 16; ++i) REQUIRE(buf[i] == ref[i]);
+
+        bits::fill<4>(buf, 2, int8_t(-2), 9);
+        ref_fill(ref, 2, 4, 0xE, 9);
+        for(int i = 0; i < 16; ++i) REQUIRE(buf[i] == ref[i]);
+    }
+    SECTION("cursor fill leaves the cursor in place")
+    {
+        uint8_t buf[64] = {};
+
+        bits::writer<12> w = bits::writer<12>::at(buf, 1);
+        const uint8_t* before_p = w.byte_ptr();
+        const unsigned before_bit = w.bit_offset();
+
+        w.fill(uint16_t(0xABC), 30);
+
+        REQUIRE(w.byte_ptr() == before_p);
+        REQUIRE(w.bit_offset() == before_bit);
+
+        bits::reader<12> r = bits::reader<12>::at(buf, 0);
+        REQUIRE(r.read<uint16_t>() == 0);
+        for(int i = 0; i < 30; ++i) REQUIRE(r.read<uint16_t>() == 0xABC);
+        REQUIRE(r.read<uint16_t>() == 0);
+
+        bits::writer<4> w4 = bits::writer<4>::at(buf + 50, 3);
+        w4.fill(0x9, 20);
+        REQUIRE(w4.byte_ptr() == buf + 51);
+        REQUIRE(w4.shift() == 0);
+
+        bits::reader<4> q = bits::reader<4>::at(buf + 50, 2);
+        REQUIRE(q.read() == 0);
+        for(int i = 0; i < 20; ++i) REQUIRE(q.read() == 0x9);
+        REQUIRE(q.read() == 0);
+
+        const bits::writer<2> cw(buf + 60);
+        cw.fill(0x3, 4);  // const cursor, writable storage
+        REQUIRE(buf[60] == 0xFF);
+    }
+    SECTION("exact end of buffer")
+    {
+        // 5 twelve-bit elements from bit 4: bits 4..64, exactly 8 bytes
+        uint8_t buf[8];
+        std::memset(buf, 0, sizeof(buf));
+
+        bits::fill<12>(buf, 4, 0xFFF, 5);
+        REQUIRE(buf[0] == 0x0F);
+        for(int i = 1; i < 8; ++i) REQUIRE(buf[i] == 0xFF);
+    }
+}
+
+TEST_CASE("bits v2: two byte fast path")
+{
+    for(unsigned bit = 0; bit < 16; ++bit)
+    for(unsigned n = 0; n <= 24; ++n)
+    {
+        const uint8_t src[8] = { 0xA5, 0x3C, 0xF0, 0x0F, 0x96, 0x69, 0xC3, 0x5A };
+
+        REQUIRE(bits::read<uint32_t>(src, bit, n) == uint32_t(ref_read(src, bit, n)));
+        REQUIRE(int64_t(bits::read<int32_t>(src, bit, n)) == ref_signed(ref_read(src, bit, n), n));
+
+        uint8_t buf[8], ref[8];
+        for(int i = 0; i < 8; ++i) buf[i] = ref[i] = 0x5A;
+
+        bits::write(buf, bit, n, 0xB4D2E6Fu);
+        ref_write(ref, bit, n, n == 0 ? 0 : 0xB4D2E6Fu & (~uint64_t(0) >> (64 - n)));
+        for(int i = 0; i < 8; ++i) REQUIRE(buf[i] == ref[i]);
+    }
+
+    SECTION("exact buffer ends")
+    {
+        const uint8_t one[1] = { 0xB4 };
+        REQUIRE(bits::read<uint8_t>(one, 0, 8) == 0xB4);
+        REQUIRE(bits::read<uint8_t>(one, 3, 5) == 0x14);
+
+        const uint8_t two[2] = { 0xB4, 0x2D };
+        REQUIRE(bits::read<uint16_t>(two, 0, 16) == 0xB42D);
+        REQUIRE(bits::read<uint16_t>(two, 4, 12) == 0x42D);   // rgb444-like
+        REQUIRE(bits::read<uint16_t>(two, 7, 9) == 0x02D);
+
+        uint8_t w2[2] = { 0, 0 };
+        bits::write(w2, 4, 12, 0xABC);
+        REQUIRE(w2[0] == 0x0A);
+        REQUIRE(w2[1] == 0xBC);
+
+        uint8_t w1[1] = { 0xFF };
+        bits::write(w1, 2, 6, 0);
+        REQUIRE(w1[0] == 0xC0);
     }
 }

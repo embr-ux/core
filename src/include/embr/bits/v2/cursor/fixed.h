@@ -4,8 +4,10 @@
 #include "../io.h"
 #include "../detail/io.h"
 #include "../detail/cursor.h"
+#include "../fill.h"
 
 #include <climits>
+#include <cstddef>
 
 namespace embr::bits { inline namespace v2 {
 
@@ -97,6 +99,13 @@ public:
     {
         put(v);
         next();
+    }
+
+    // Sets the count elements rightward from here to v, leaving the cursor in place (as gl's cursor fill does)
+    template <class T, class P = Ptr>
+    detail::v2::when_writable<P> fill(T v, std::size_t count) const
+    {
+        embr::bits::fill<Bits, Order>(p_, bit_, v, count);
     }
 };
 
