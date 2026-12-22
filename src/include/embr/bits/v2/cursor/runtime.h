@@ -38,13 +38,13 @@ public:
 
     /// Reads n bits without moving
     template <class T>
-    constexpr T peek(unsigned n) const { return embr::bits::read<T, order_>(p_, bit_, n); }
+    constexpr T peek(unsigned n) const { return embr::bits::read<T, order>(p_, bit_, n); }
 
     /// Writes the low n bits of v without moving
     template <class T, class P = Ptr>
     constexpr detail::v2::when_writable<P> put(unsigned n, T v) const
     {
-        embr::bits::write<order_>(p_, bit_, n, v);
+        embr::bits::write<order>(p_, bit_, n, v);
     }
 
     /// Moves by n bits; n may be negative

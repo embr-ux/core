@@ -39,36 +39,36 @@ public:
     /// Element element_index counted from bit 0 of *base
     static constexpr cursor at(Ptr base, unsigned element_index)
     {
-        return cursor(base, element_index * bits_);  // constructor normalizes to byte + bit
+        return cursor(base, element_index * bits);  // constructor normalizes to byte + bit
     }
 
     constexpr Ptr byte_ptr() const { return p_; }
     constexpr unsigned bit_offset() const { return bit_; }
 
-    using value_type = detail::v2::default_uint_t<bits_>;
+    using value_type = detail::v2::default_uint_t<bits>;
 
     template <class T = value_type>
     constexpr T peek() const
     {
-        static_assert(bits_ <= sizeof(T) * CHAR_BIT, "T is too narrow for bits_");
+        static_assert(bits <= sizeof(T) * CHAR_BIT, "T is too narrow for bits");
 
-        return embr::bits::read<T, order_>(p_, bit_, bits_);
+        return embr::bits::read<T, order>(p_, bit_, bits);
     }
 
     template <class T, class P = Ptr>
     constexpr detail::v2::when_writable<P> put(T v) const
     {
-        embr::bits::write<order_>(p_, bit_, bits_, v);
+        embr::bits::write<order>(p_, bit_, bits, v);
     }
 
-    /// Moves by n elements of bits_ bits; n may be negative
+    /// Moves by n elements of bits bits; n may be negative
     constexpr cursor& advance(int n)
     {
         int bytes = 0;
         unsigned bit = 0;
 
         bit = bit_;
-        detail::v2::advance_bits(n * int(bits_), &bytes, &bit);
+        detail::v2::advance_bits(n * int(bits), &bytes, &bit);
         p_ += bytes;
         bit_ = uint8_t(bit);
         return *this;
@@ -105,7 +105,7 @@ public:
     template <class T, class P = Ptr>
     detail::v2::when_writable<P> fill(T v, std::size_t count) const
     {
-        embr::bits::fill<bits_, order_>(p_, bit_, v, count);
+        embr::bits::fill<bits, order>(p_, bit_, v, count);
     }
 };
 
