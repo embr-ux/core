@@ -9,7 +9,12 @@
 
 namespace embr::dsp::mixins { inline namespace v1 {
 
-template <class Derived, class T>
+// Deviating mixin behavior based on tag
+// EXPERIMENTAL - ultimately traits really is the decider so we'll see how
+// clunky (or not) it is to do the actual execution in the mixin
+struct clamped_mode_tag {};
+
+template <class Derived, class Variant = void>
 class assign_ops
 {
     template <class Arg>
@@ -23,49 +28,70 @@ class assign_ops
         return d;
     }
 
+    template <class D = Derived>
+    using V = typename detail::matrix_traits<D>::value_type;
+
 public:
     template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator<<=(Arg&& arg)
     {
+        using reference = V<Derived>&;
+
         return assign(std::forward<Arg>(arg),
-            [](T& lhs, const auto& rhs) { lhs <<= rhs; });
+            [](reference lhs, const auto& rhs) { lhs <<= rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator>>=(Arg&& arg)
     {
+        using reference = V<Derived>&;
+
         return assign(std::forward<Arg>(arg),
-            [](T& lhs, const auto& rhs) { lhs >>= rhs; });
+            [](reference lhs, const auto& rhs) { lhs >>= rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator*=(Arg&& arg)
     {
+        using reference = V<Derived>&;
+
         // 14DEC26 MB DEBT: I think we need to consider a clamp operation here sometimes
         return assign(std::forward<Arg>(arg),
-            [](T& lhs, const auto& rhs) { lhs *= rhs; });
+            [](reference lhs, const auto& rhs) { lhs *= rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator/=(Arg&& arg)
     {
+        using reference = V<Derived>&;
+
         return assign(std::forward<Arg>(arg),
-            [](T& lhs, const auto& rhs) { lhs /= rhs; });
+            [](reference lhs, const auto& rhs) { lhs /= rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator+=(Arg&& addend)
     {
+        using reference = V<Derived>&;
+
         return assign(std::forward<Arg>(addend),
-            [](T& lhs, const auto& rhs) { lhs += rhs; });
+            [](reference lhs, const auto& rhs) { lhs += rhs; });
     }
 
     template <class Arg, when_operand<Arg> = 0>
     constexpr EMBR_DSP_INLINE_FLATTEN Derived& operator-=(Arg&& subtrahend)
     {
+        using reference = V<Derived>&;
+
         return assign(std::forward<Arg>(subtrahend),
-            [](T& lhs, const auto& rhs) { lhs -= rhs; });
+            [](reference lhs, const auto& rhs) { lhs -= rhs; });
     }
+};
+
+template <class Derived>
+class assign_ops<Derived, clamped_mode_tag> : public assign_ops<Derived>
+{
+public:
 };
 
 template <class Derived, class T>
@@ -127,9 +153,9 @@ public:
 };
 
 /// Both of the above, for a 1D matrix-like Derived
-template <class Derived, class T>
+template <class Derived, class T, class Variant = void>
 struct matrix :
-    assign_ops<Derived, T>,
+    assign_ops<Derived, Variant>,
     rvalue_ops<Derived, T>
 {
 };

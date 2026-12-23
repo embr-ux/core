@@ -61,6 +61,7 @@ struct matrix_traits
     using indexed_type = decltype(std::declval<Matrix>()[size_t{}]);
     using value_type = std::remove_reference_t<indexed_type>;
     //using value_type = typename Matrix::value_type;
+    using reference = value_type&;
     using const_reference = const value_type&;
 
     // 23DEC26 MB - Future site of 'clamp' overrides, etc by casting to a different
