@@ -18,6 +18,7 @@ struct matrix<Tag, T, N>
     static_assert(N > 0, "matrix dims must be non zero");
 
     using value_type = T;
+    using const_reference = const value_type&;
     using size_type = size_t;
     using this_type = matrix;
     using tag = Tag;
@@ -28,7 +29,15 @@ struct matrix<Tag, T, N>
     static constexpr size_type size() { return N; }
 
     constexpr value_type& operator[](size_type i) { return values[i]; }
-    constexpr const value_type& operator[](size_type i) const { return values[i]; }
+    constexpr const_reference operator[](size_type i) const { return values[i]; }
+
+    template <size_t I>
+    constexpr const_reference channel() const
+    {
+        static_assert(I < N);
+
+        return values[I];
+    }
 
     matrix() = default;
     matrix(const matrix&) = default;

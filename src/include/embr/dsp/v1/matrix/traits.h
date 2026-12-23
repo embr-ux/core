@@ -51,3 +51,27 @@ constexpr bool is_compatible_tag_v =
 }
 
 }
+
+namespace embr::dsp::detail { inline namespace v1 {
+
+template <class Matrix>
+struct matrix_traits
+{
+    using tag = internal::tag_of_t<Matrix>;
+    using indexed_type = decltype(std::declval<Matrix>()[size_t{}]);
+    using value_type = std::remove_reference_t<indexed_type>;
+    //using value_type = typename Matrix::value_type;
+    using const_reference = const value_type&;
+
+    // 23DEC26 MB - Future site of 'clamp' overrides, etc by casting to a different
+    // matrix with those traits
+    template <class T>
+    EMBR_DSP_INLINE static constexpr const T& rvalue_postprocess(const T& v)
+    {
+        return v;
+    }
+};
+
+
+}}
+

@@ -10,6 +10,9 @@ namespace embr::dsp {
 
 namespace detail { inline namespace v1 {
 
+template <class Matrix>
+struct matrix_traits;
+
 template <class Tag, class T, size_t... dims>
 struct matrix;
 

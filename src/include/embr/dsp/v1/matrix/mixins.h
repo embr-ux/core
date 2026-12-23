@@ -2,6 +2,7 @@
 
 #include "fwd.h"
 #include "ops.h"
+#include "traits.h"
 
 #include <type_traits>
 #include <utility>

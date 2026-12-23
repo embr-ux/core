@@ -95,7 +95,9 @@ struct ops
         Op&& op,
         std::index_sequence<I...>)
     {
-        return R{ op(lhs[I], rhs)... };
+        using traits = matrix_traits<V>;
+
+        return R{ traits::rvalue_postprocess(op(lhs[I], rhs))... };
     }
 
     template <class R, ESTD_CPP_CONCEPT(concepts::FixedIndexable) V, class RHS, class Op>
