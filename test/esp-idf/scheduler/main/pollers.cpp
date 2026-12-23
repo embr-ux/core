@@ -1,5 +1,7 @@
 #include "pollers.h"
 
+#include <embr/ux/scheduler/idf/context.hpp>
+
 #include <algorithm>
 
 namespace test {

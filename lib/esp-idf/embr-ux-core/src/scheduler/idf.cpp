@@ -18,27 +18,6 @@ context::time_point context::next_target() const
     return detail::spin_target(armed_, now, prewake);
 }
 
-context::time_point context::wait(uint32_t* notified)
-{
-    // Disarmed: nothing to sleep for
-    if(armed_ == none) return none;
-
-    return wait_any(notified);
-}
-
-context::time_point context::wait_any(uint32_t* notified)
-{
-    // Found due by arm(): no alarm to sleep for, though a prewake remainder
-    // may be left to spin
-    if(due_) due_ = false;
-    else if(notified)
-        *notified = notifier_.wait();
-    else
-        notifier_.wait();
-
-    return next_target();
-}
-
 esp_err_t context::init()
 {
     gptimer_config_t config{};
