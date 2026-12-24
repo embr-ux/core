@@ -78,6 +78,7 @@ public:
     /// 'task' needn't be the calling one, so no leftover 'bit' is cleared
     void attach(TaskHandle_t task) { task_ = task; }
 
+    /// Waits always operate on the calling task, independent of task_.
     /// Sleeps until notify() or notify_from_isr(), however long it takes.
     /// Clears 'bit' and 'friend_bits', no others, which stay set for their
     /// owners.  Another waiter on this index consuming or clearing 'bit' is
@@ -88,13 +89,13 @@ public:
     /// since a bit of 'bit' | 'friend_bits' is set.  Only a snapshot: more
     /// bits may land after
     template <uint32_t friend_bits = 0>
-    uint32_t wait() const;
+    static uint32_t wait();
 
     /// As wait(), but gives up once 'timeout' runs out.  To wait forever, use
     /// wait() instead
     /// @return as wait(), or 0 on timeout
     template <uint32_t friend_bits = 0>
-    uint32_t wait(TickType_t timeout) const;
+    static uint32_t wait(TickType_t timeout);
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller

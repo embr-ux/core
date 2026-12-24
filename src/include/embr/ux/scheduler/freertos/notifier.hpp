@@ -8,7 +8,7 @@ namespace detail {
 
 template <UBaseType_t index_, unsigned bit_>
 template <uint32_t friend_bits>
-uint32_t notifier<index_, bit_>::wait() const
+uint32_t notifier<index_, bit_>::wait()
 {
     constexpr uint32_t mask = bit | friend_bits;
     uint32_t value = 0;
@@ -24,7 +24,7 @@ uint32_t notifier<index_, bit_>::wait() const
 
 template <UBaseType_t index_, unsigned bit_>
 template <uint32_t friend_bits>
-uint32_t notifier<index_, bit_>::wait(TickType_t timeout) const
+uint32_t notifier<index_, bit_>::wait(TickType_t timeout)
 {
     constexpr uint32_t mask = bit | friend_bits;
     uint32_t value = 0;

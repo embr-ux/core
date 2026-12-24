@@ -22,9 +22,9 @@ auto context::wait_any(uint32_t* notified) -> time_point
     // may be left to spin
     if(due_) due_ = false;
     else if(notified)
-        *notified = notifier_.wait();
+        *notified = notifier_.wait<friend_bits>();
     else
-        notifier_.wait();
+        notifier_.wait<friend_bits>();
 
     return next_target();
 }
