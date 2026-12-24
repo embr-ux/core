@@ -198,6 +198,20 @@ TEST_CASE("scheduler idf context")
         REQUIRE(w.t == context::none);
     }
 
+    // A friend bit alone wakes a disarmed context, with or without an output.
+    {
+        constexpr uint32_t friend_bit = context::bit == 1u ? 2u : 1u;
+        uint32_t notified = 0;
+
+        ctx.notifier().notify<friend_bit>();
+        timed_wait(ctx, [&](context& c) { return c.wait_any<friend_bit>(&notified); });
+        REQUIRE(notified == friend_bit);
+
+        ctx.notifier().notify<friend_bit>();
+        const waited w = timed_wait(ctx, [](context& c) { return c.wait_any<friend_bit>(); });
+        REQUIRE(w.took < prompt_us);
+    }
+
     // A due arm makes wait_any() return right away, as wait()
     {
         ctx.arm(clock::now() - us(1000));
