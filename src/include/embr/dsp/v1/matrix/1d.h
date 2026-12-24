@@ -41,6 +41,7 @@ struct matrix<Tag, T, N>
 
     matrix() = default;
     matrix(const matrix&) = default;
+    matrix& operator=(const matrix&) = default;
 
     template <
         typename... Args,
