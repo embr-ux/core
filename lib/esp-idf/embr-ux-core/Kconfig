@@ -51,4 +51,13 @@ menu "embr-ux scheduler"
             on.  Other bit users sharing the index should pick around this
             one.
 
+    config EMBR_UX_SCHEDULER_NOTIFIED_VALUE
+        bool "Cache last-notified value (NOT READY)"
+        default y
+        help
+            As per xTaskNotifyWaitIndexed pulNotificationValue FreeRTOS
+            Tells us which bit woke us.  This caches this last value on your
+            behalf.
+            NOT READY: Currently this is always on no matter the setting
+
 endmenu

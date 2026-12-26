@@ -97,16 +97,15 @@ void loop(idf::context& cx)
         last_elected = T(elected);
         cx.arm(elected);
 
-        uint32_t notified = 0;
         const bool due = cx.due();
 
         // Sleeps until its alarm, or with nothing scheduled until the test
         // task's kick().  Spinning out a prewake is up to us
-        const time_point spin = cx.wait_any(&notified);
+        const time_point spin = cx.wait_any();
 
         // due = true means no innate wait occurs, so no notified
-        CHECK(notified == idf::context::bit || due,
-            "Unexpected notification value=%" PRIx32, notified);
+        CHECK(cx.notified() == idf::context::bit || due,
+            "Unexpected notification value=%" PRIx32, cx.notified());
 
         if(spin != cx.none)
         {

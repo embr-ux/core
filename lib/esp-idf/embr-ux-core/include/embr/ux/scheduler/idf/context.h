@@ -3,6 +3,7 @@
 #include <sdkconfig.h>
 
 #include <embr/ux/scheduler/context.h>
+#include <embr/ux/scheduler/freertos/context.h>
 #include <embr/ux/scheduler/freertos/notifier.h>
 
 #include <embr/platform/esp-idf/gptimer.h>
@@ -36,7 +37,7 @@ namespace embr::ux::scheduler::idf {
 ///
 ///     void loop(idf::context& ctx);
 ///     freertos::notifier::start<idf::context, loop>(ctx, "loop", 4096, priority);
-class context : public scheduler::context<estd::chrono::esp_clock>
+class context : public scheduler::freertos::context<estd::chrono::esp_clock>
 {
     using clock_type = estd::chrono::esp_clock;
 
@@ -49,6 +50,8 @@ class context : public scheduler::context<estd::chrono::esp_clock>
     /// the loop task touches it
     time_point armed_{};
 
+    // TODO: Filter by CONFIG_EMBR_UX_SCHEDULER_NOTIFIED_VALUE
+    uint32_t notified_{};
     /// arm() found armed_ already due, its alarm time past or the count past
     /// the target, so the next wait() doesn't sleep.  wait() clears it
     bool due_ = false;
@@ -105,6 +108,9 @@ public:
         clock_type::period::den == resolution_hz,
         "esp_clock is microseconds, so the gptimer must run at 1 MHz");
 
+    constexpr uint32_t notified() const { return notified_; } 
+    constexpr void notified(uint32_t v) { notified_ = v; } 
+
     /// Binds the calling task as the one that sleeps in wait() and gets
     /// notified.  Call from the task that runs the loop, unless it was made
     /// by freertos::notifier::start, which does this for you
@@ -118,9 +124,9 @@ public:
     /// of it, which a caller wanting to run on the mark spins out itself.
     /// Otherwise zero: no prewake, disarmed, already past, or woken further
     /// out than the prewake, e.g. by notify() from another task
-    /// @param notified if given, receives the wake's notification value.  Start it at 0: left untouched when no wait occurs
+    /// @param notified receives the wake's notification value.  Start it at 0: left untouched when no wait occurs
     template <uint32_t friend_bits = 0>
-    time_point wait(uint32_t* notified = nullptr);
+    time_point wait(uint32_t* notified);
 
     /// As wait(), but sleeps even when disarmed.  Wakes on anything which
     /// notifies this context: its own alarm or any notify().  "Any" means
@@ -128,9 +134,15 @@ public:
     /// away when arm() found its time already due.  Suits an event-driven
     /// loop which has nothing else to do
     /// @return as wait(), so zero when disarmed
-    /// @param notified if given, receives the wake's notification value.  Start it at 0: left untouched when no wait occurs
+    /// @param notified receives the wake's notification value.  Start it at 0: left untouched when no wait occurs
     template <uint32_t friend_bits = 0>
-    time_point wait_any(uint32_t* notified = nullptr);
+    time_point wait_any(uint32_t* notified);
+
+    template <uint32_t friend_bits = 0>
+    time_point wait() { notified_ = 0; return wait(&notified_); }
+
+    template <uint32_t friend_bits = 0>
+    time_point wait_any() { notified_ = 0; return wait_any(&notified_); }
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller.  Wakes a sleeping wait().  One landing while wait() isn't
