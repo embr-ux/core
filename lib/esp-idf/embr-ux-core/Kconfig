@@ -60,4 +60,11 @@ menu "embr-ux scheduler"
             behalf.
             NOT READY: Currently this is always on no matter the setting
 
+    # Handled implicitly by CONFIG_GPTIMER_ISR_HANDLER_IN_IRAM
+    #config EMBR_UX_SCHEDULER_IRAM
+    #    bool "Put scheduler alarms into IRAM"
+    #    default n
+    #    help
+    #        See https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32/api-reference/peripherals/gptimer.html#performance
+
 endmenu

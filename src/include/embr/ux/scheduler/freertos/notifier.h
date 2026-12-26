@@ -112,7 +112,7 @@ public:
     /// @tparam bits to set on this index.  A wait only wakes for bits in its
     /// 'bit' | 'friend_bits'
     template <uint32_t bits = bit>
-    void notify()
+    EMBR_UX_SCHED_INLINE void notify() const
     {
         static_assert(bits != 0, "notify needs at least one bit");
         assert(task_ != nullptr);
@@ -127,7 +127,7 @@ public:
     /// @remark EMBR_UX_SCHED_INLINE isn't 100% gaurunteed, so we might want a way
     /// to do IRAM_ATTR here.  Probably never an issue though.
     template <uint32_t bits = bit>
-    bool EMBR_UX_SCHED_INLINE notify_from_isr()
+    bool EMBR_UX_SCHED_INLINE notify_from_isr() const
     {
         static_assert(bits != 0, "notify_from_isr needs at least one bit");
         assert(task_ != nullptr);
