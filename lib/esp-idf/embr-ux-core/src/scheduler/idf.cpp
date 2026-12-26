@@ -2,22 +2,6 @@
 
 namespace embr::ux::scheduler::idf {
 
-context::time_point context::next_target() const
-{
-    // From here the return means "spin until", not what's armed.  With no
-    // prewake the alarm fires right on the target, so there's never a
-    // remainder.  The window test below can't pass then either, this just
-    // skips the clock read
-    if(prewake == prewake_type::zero()) return none;
-
-    const time_point now = clock_type::now();
-
-    // armed_ may be stale, since a fired alarm doesn't clear it, and a wake
-    // well ahead of the window came from a notify() elsewhere.  Neither
-    // spins: only our own alarm inside the window does
-    return detail::spin_target(armed_, now, prewake);
-}
-
 esp_err_t context::init()
 {
     gptimer_config_t config{};
@@ -60,7 +44,7 @@ void context::arm(time_point next)
     // pass, since a poller not yet due simply gets elected again
     uint64_t count = 0;
 
-    const time_point now = clock_type::now();
+    const time_point now = clock::now();
     gptimer_.get_raw_count(&count);
 
     const time_point alarm = next - prewake;
