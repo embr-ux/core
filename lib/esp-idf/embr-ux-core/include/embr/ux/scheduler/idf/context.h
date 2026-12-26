@@ -44,17 +44,7 @@ class context : public scheduler::freertos::context<estd::chrono::esp_clock>
     /// Disarms the gptimer alarm and zeroes armed_, unless already zero
     void disarm();
 
-    // TODO: Could be IRAM_ATTR, with notify_from_isr inlined, to keep flash
-    // out of the alarm ISR
-#ifdef CONFIG_GPTIMER_ISR_HANDLER_IN_IRAM
-    static bool IRAM_ATTR on_alarm(
-#else
-    static bool on_alarm(
-#endif
-        gptimer_handle_t, const gptimer_alarm_event_data_t*, void* user_ctx)
-    {
-        return static_cast<context*>(user_ctx)->notifier_.notify_from_isr();
-    }
+    static bool on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t*, void* user_ctx);
 
     struct create_tag {};
 

@@ -1,6 +1,17 @@
 #include <embr/ux/scheduler/idf/context.hpp>
 
+#include <esp_attr.h>
+
 namespace embr::ux::scheduler::idf {
+
+// Keep this out of line so Xtensa places the literal pool with the IRAM code.
+#ifdef CONFIG_GPTIMER_ISR_HANDLER_IN_IRAM
+IRAM_ATTR
+#endif
+bool context::on_alarm(gptimer_handle_t, const gptimer_alarm_event_data_t*, void* user_ctx)
+{
+    return static_cast<context*>(user_ctx)->notifier_.notify_from_isr();
+}
 
 esp_err_t context::init()
 {
