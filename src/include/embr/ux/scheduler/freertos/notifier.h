@@ -71,7 +71,7 @@ public:
     void attach()
     {
         task_ = xTaskGetCurrentTaskHandle();
-        ulTaskNotifyValueClearIndexed(nullptr, index, bit);
+        clear();
     }
 
     /// Sets the task that sleeps in wait() and gets notified, nothing more.
@@ -96,6 +96,16 @@ public:
     /// @return as wait(), or 0 on timeout
     template <uint32_t friend_bits = 0>
     static uint32_t wait(TickType_t timeout);
+
+    /// Clears 'bits' on the calling task, independent of task_.
+    /// @tparam bits to clear on this index
+    /// @return the notification value before clearing
+    template <uint32_t bits = bit>
+    static uint32_t clear()
+    {
+        static_assert(bits != 0, "clear needs at least one bit");
+        return ulTaskNotifyValueClearIndexed(nullptr, index, bits);
+    }
 
     /// Wakes the loop from task context, e.g. after another task reschedules
     /// a poller
