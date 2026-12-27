@@ -108,11 +108,10 @@ struct bare_poller : poller_base
     using time_point = sim_clock::time_point;
 
     time_point at;
-    int polls = 0;
 
     time_point next() const { return at; }
     bool due(time_point now) const { return at != none && at <= now; }
-    void poll_one(time_point) { ++polls; }
+    static void poll_one(time_point, int* polls) { ++*polls; }
 };
 
 // Keeps its own last run, stamped from poll_one, and only declares the accessor.
@@ -154,6 +153,11 @@ std::vector<int64_t> counts(const std::vector<duration>& durations)
 }
 
 using ints = std::vector<int64_t>;
+
+#if __cpp_concepts
+static_assert(Poller<bare_poller>);
+static_assert(!Poller<std::monostate>);
+#endif
 
 }
 
@@ -228,16 +232,17 @@ TEST_CASE("scheduler")
     SECTION("poller_base defaults")
     {
         bare_poller b;
+        int polls {};
 
         b.at = us(500);
 
         // Never consumed, so stays due
-        wake(b, us(500));
-        wake(b, us(600));
-        REQUIRE(b.polls == 2);
+        wake(b, us(500), &polls);
+        wake(b, us(600), &polls);
+        REQUIRE(polls == 2);
 
         ctx.start();
-        ctx.poll_one(b);
+        ctx.poll_one(b, &polls);
         REQUIRE(ctx.elected() == us(500));
     }
     SECTION("accessor only last_run")

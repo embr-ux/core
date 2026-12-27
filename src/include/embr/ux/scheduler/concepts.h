@@ -1,12 +1,7 @@
 #pragma once
 
-#include "fwd.h"
-
 #include <estd/internal/macros.h>
 
-// Duck typed contracts, real concepts under c++20 via ESTD_CPP_CONCEPT.  Under
-// c++17 these are not compiled, but they still spell out what is expected:
-//
 //  Clock:        std style, what context tells time by
 //                'rep', 'period', 'duration' and 'time_point' types
 //                'static time_point now()'
@@ -53,7 +48,10 @@ concept Clock = requires
 template <class T>
 concept Poller = requires(T& p, typename T::time_point now)
 {
-    p.poll_one(now);
+    // 27DEC26 MB DEBT: No graceful way to do variadic arguments, but at least
+    // we can detect the presence of SOMETHING named poll_one
+    //p.poll_one(now);
+    &T::poll_one;
 };
 
 template <class T>

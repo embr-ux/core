@@ -84,13 +84,13 @@ public:
     /// their own last run), then folds its next timestamp into the election.
     /// Folding comes after the run so a poller which reschedules itself is
     /// seen
-    template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
-    void poll_one(P& p)
+    template <ESTD_CPP_CONCEPT(concepts::Schedulable) P, class ...Args>
+    void poll_one(P& p, Args&&...args)
     {
         static_assert(std::is_same<typename P::time_point, time_point>::value,
             "poller and context must share a Clock");
 
-        scheduler::wake(p, now_);
+        scheduler::wake(p, now_, std::forward<Args>(args)...);
 
         next_ = detail::min_nonzero(next_, p.next());
     }

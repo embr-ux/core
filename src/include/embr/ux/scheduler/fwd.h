@@ -1,6 +1,7 @@
 #pragma once
 
-// Prepped, not used yet
+#include "concepts.h"
+
 #ifndef FEATURE_EMBR_UX_SCHED_AGGRESSIVE_INLINE
 #define FEATURE_EMBR_UX_SCHED_AGGRESSIVE_INLINE 1
 #endif
@@ -41,5 +42,9 @@ enum class granularity
     fine,   ///< Hardware timer alarm armed for the exact next timestamp
     coarse  ///< Unused for now.  Reserved, see divergence note in context::elected
 };
+
+template <ESTD_CPP_CONCEPT(concepts::Clock) Clock>
+class context;
+
 
 }
