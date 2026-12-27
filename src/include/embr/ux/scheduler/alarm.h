@@ -8,7 +8,7 @@ namespace embr::ux::scheduler {
 
 /// Fires once per schedule().  It may be rescheduled at any time, poll_one
 /// included, where schedule_ahead(d) gives a drift-free repeat.
-/// Inherit and supply 'void poll_one(time_point now)'
+/// Supply poll_one(time_point now) with any additional parameters after now.
 template <class Clock>
 class alarm : public poller_base
 {

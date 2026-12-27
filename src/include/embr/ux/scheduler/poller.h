@@ -4,6 +4,7 @@
 #include "fwd.h"
 
 #include <type_traits>
+#include <utility>
 
 namespace embr::ux::scheduler {
 
@@ -23,8 +24,11 @@ struct poller_base
 
 /// Gives 'p' its chance to run: if due, consumes the due slot, polls, then
 /// stamps its last run
-template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
-void wake(P& p, typename P::time_point now)
+template <class P, class... Args>
+#if __cpp_concepts
+    requires concepts::Schedulable<P, Args...>
+#endif
+void wake(P& p, typename P::time_point now, Args&&... args)
 {
     static_assert(std::is_base_of<poller_base, P>::value,
         "pollers must inherit from poller_base");
@@ -32,7 +36,7 @@ void wake(P& p, typename P::time_point now)
     if(!p.due(now)) return;
 
     p.consume(now);
-    p.poll_one(now);
+    p.poll_one(now, std::forward<Args>(args)...);
     p.last_run(now);
 }
 

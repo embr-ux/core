@@ -5,6 +5,7 @@
 #include "poller.h"
 
 #include <type_traits>
+#include <utility>
 
 namespace embr::ux::scheduler {
 
@@ -83,14 +84,18 @@ public:
     /// are due and take the slot off their schedule, opportunistic ones stamp
     /// their own last run), then folds its next timestamp into the election.
     /// Folding comes after the run so a poller which reschedules itself is
-    /// seen
-    template <ESTD_CPP_CONCEPT(concepts::Schedulable) P>
-    void poll_one(P& p)
+    /// seen. Extra arguments are forwarded only to p.poll_one(now, ...)
+    /// when due. The context does not retain them.
+    template <class P, class... Args>
+#if __cpp_concepts
+        requires concepts::Schedulable<P, Args...>
+#endif
+    void poll_one(P& p, Args&&... args)
     {
         static_assert(std::is_same<typename P::time_point, time_point>::value,
             "poller and context must share a Clock");
 
-        scheduler::wake(p, now_);
+        scheduler::wake(p, now_, std::forward<Args>(args)...);
 
         next_ = detail::min_nonzero(next_, p.next());
     }

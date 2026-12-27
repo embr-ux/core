@@ -18,8 +18,8 @@
 namespace embr::ux::scheduler {
 
 /// Base every poller inherits, supplying do-nothing consume and last_run.
-/// A poller supplies
-/// 'void poll_one(time_point now)', see concepts.h for the full contract
+/// A poller supplies poll_one with the timestamp first, followed by
+/// any caller-provided arguments. See concepts.h for the full contract.
 struct poller_base;
 
 /// Polls repeatedly at a fixed period.  Pollers are templated on the Clock

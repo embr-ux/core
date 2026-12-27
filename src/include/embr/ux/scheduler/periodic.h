@@ -4,7 +4,7 @@
 
 namespace embr::ux::scheduler {
 
-/// Inherit and supply 'void poll_one(time_point now)'
+/// Supply poll_one(time_point now) with any additional parameters after now.
 template <class Clock>
 class periodic : public poller_base
 {

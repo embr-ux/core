@@ -13,7 +13,8 @@
 //                A default constructed time_point (zero, the epoch) means
 //                don't wake/asleep, so time zero is off-limits as an actual
 //                time
-//  Poller:       'p.poll_one(now)' with 'time_point now'
+//  Poller:       'p.poll_one(now, args...)' with 'time_point now' and
+//                optional arguments forwarded from context::poll_one
 //                Also a 'time_point' type, which must be the Clock's
 //  Schedulable:  a Poller which also has
 //                'time_point next() const'      zero when asleep
@@ -37,6 +38,7 @@
 
 #if __cpp_concepts
 #include <concepts>
+#include <utility>
 
 namespace embr::ux::scheduler { inline namespace concepts {
 
@@ -50,14 +52,14 @@ concept Clock = requires
     { T::now() } -> std::convertible_to<typename T::time_point>;
 };
 
-template <class T>
-concept Poller = requires(T& p, typename T::time_point now)
+template <class T, class... Args>
+concept Poller = requires(T& p, typename T::time_point now, Args&&... args)
 {
-    p.poll_one(now);
+    p.poll_one(now, std::forward<Args>(args)...);
 };
 
-template <class T>
-concept Schedulable = Poller<T> &&
+template <class T, class... Args>
+concept Schedulable = Poller<T, Args...> &&
     requires(T& p, const T& cp, typename T::time_point now)
 {
     { cp.next() } -> std::convertible_to<typename T::time_point>;

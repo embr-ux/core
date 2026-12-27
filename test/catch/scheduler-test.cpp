@@ -5,6 +5,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 using namespace embr::ux::scheduler;
@@ -74,6 +75,23 @@ struct test_alarm : embr::ux::scheduler::alarm<sim_clock>
         if(runs.size() == 1) schedule(now + 700us);
     }
 };
+
+// Requires both caller-owned state and a move-only argument.
+struct forwarding_alarm : embr::ux::scheduler::alarm<sim_clock>
+{
+    void poll_one(time_point now, int& total, std::unique_ptr<int> value)
+    {
+        total += *value;
+        schedule(now + 700us);
+    }
+};
+
+#if __cpp_concepts
+static_assert(Schedulable<forwarding_alarm, int&, std::unique_ptr<int>>);
+static_assert(!Schedulable<forwarding_alarm>);
+static_assert(!Schedulable<forwarding_alarm, const int&, std::unique_ptr<int>>);
+static_assert(!Schedulable<forwarding_alarm, int&, std::unique_ptr<int>&>);
+#endif
 
 // Repeats drift-free from its due time, 500 us apart, 'count' times in all
 struct test_repeat : embr::ux::scheduler::alarm<sim_clock>
@@ -155,6 +173,29 @@ std::vector<int64_t> counts(const std::vector<duration>& durations)
 
 using ints = std::vector<int64_t>;
 
+}
+
+TEST_CASE("scheduler forwards arguments only to due pollers")
+{
+    context<sim_clock> ctx;
+    forwarding_alarm p;
+    p.schedule(us(100));
+    int total = 3;
+    auto value = std::make_unique<int>(4);
+
+    sim_clock::current = us(50);
+    ctx.start();
+    ctx.poll_one(p, total, std::move(value));
+    REQUIRE(value != nullptr);
+    REQUIRE(total == 3);
+    REQUIRE(ctx.elected() == us(100));
+
+    sim_clock::current = us(110);
+    ctx.start();
+    ctx.poll_one(p, total, std::move(value));
+    REQUIRE(value == nullptr);
+    REQUIRE(total == 7);
+    REQUIRE(ctx.elected() == us(810));
 }
 
 TEST_CASE("scheduler")
