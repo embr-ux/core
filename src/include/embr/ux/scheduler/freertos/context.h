@@ -86,10 +86,10 @@ public:
     time_point wait_any(uint32_t* notified);
 
     template <uint32_t friend_bits = 0>
-    time_point wait() { notified_ = 0; return wait(&notified_); }
+    time_point wait() { notified_ = 0; return wait<friend_bits>(&notified_); }
 
     template <uint32_t friend_bits = 0>
-    time_point wait_any() { notified_ = 0; return wait_any(&notified_); }
+    time_point wait_any() { notified_ = 0; return wait_any<friend_bits>(&notified_); }
 
     /// The notifier underneath, for anything the forwards above don't cover
     freertos::notifier& notifier() { return notifier_; }
