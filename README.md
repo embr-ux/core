@@ -1,6 +1,7 @@
 # embr::ux core
 
 * c++17 onwards
+* heap-free
 
 core is the foundational layer of embr::ux. It provides:
 
