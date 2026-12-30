@@ -80,8 +80,12 @@ idf::context ctx;
 volatile int64_t last_elected = -1;
 volatile int reported = 0;
 
-void loop(idf::context& cx)
+void loop(void* arg)
 {
+    auto& cx = *(idf::context*) arg;
+
+    cx.attach();
+
     for(;;)
     {
         cx.start();

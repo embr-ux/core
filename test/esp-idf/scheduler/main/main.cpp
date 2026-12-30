@@ -21,9 +21,8 @@ void run()
     // opportunistic answers to, and leaves everything asleep
     CHECK(ctx.init() == ESP_OK, "init");
 
-    // Outside CHECK, whose macro arguments would split at the template comma
-    const BaseType_t started = freertos::notifier::start<idf::context, loop>(ctx,
-        "scheduler", 4096, configMAX_PRIORITIES - 5);
+    BaseType_t started =
+        xTaskCreate(loop, "scheduler", 4096, &ctx, configMAX_PRIORITIES - 5, nullptr);
 
     CHECK(started == pdPASS, "bootstrap");
     delay_ms(50);

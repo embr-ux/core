@@ -32,11 +32,6 @@ namespace embr::ux::scheduler::idf {
 /// With nothing scheduled, or something already due, wait() returns right
 /// away rather than sleep, so such a loop spins.  One that would rather sleep
 /// until another task notifies it calls wait_any() instead.
-///
-/// and runs in a task bootstrapped with
-///
-///     void loop(idf::context& ctx);
-///     freertos::notifier::start<idf::context, loop>(ctx, "loop", 4096, priority);
 class context : public scheduler::freertos::context<estd::chrono::esp_clock>
 {
     esp_idf::gptimer gptimer_{};

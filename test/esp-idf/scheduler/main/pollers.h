@@ -116,7 +116,7 @@ extern volatile int64_t last_elected;
 extern volatile int reported;
 
 /// The caller's side of the contract: owns the pollers, owns the loop
-void loop(idf::context& cx);
+void loop(void*);
 
 /// Sleeps at least 'ms', at whatever tick rate
 void delay_ms(uint32_t ms);

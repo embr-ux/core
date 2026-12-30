@@ -65,6 +65,14 @@ public:
     static constexpr UBaseType_t index = index_;
     static constexpr uint32_t bit = uint32_t(1) << bit_;
 
+    /// Basically wrapper around xTaskNotifyWaitIndexed
+    /// @tparam bits to wait on
+    /// @param value bit(s) which woke us up
+    /// @return pdFALSE = timed out without notification
+    template <uint32_t = bit>
+    static BaseType_t wait_one(
+        uint32_t* value = nullptr, TickType_t = portMAX_DELAY);
+
     /// Binds the calling task as the one that sleeps in wait() and gets
     /// notified, dropping any 'bit' left from before.  start() does this for
     /// you, otherwise call it from the task that runs the loop
@@ -78,8 +86,7 @@ public:
     /// 'task' needn't be the calling one, so no leftover 'bit' is cleared
     void attach(TaskHandle_t task) { task_ = task; }
 
-    /// Waits always operate on the calling task, independent of task_.
-    /// Sleeps until notify() or notify_from_isr(), however long it takes.
+    /// Waits forever on calling task until notify() or notify_from_isr()
     /// Clears 'bit' and 'friend_bits', no others, which stay set for their
     /// owners.  Another waiter on this index consuming or clearing 'bit' is
     /// undefined behavior
@@ -137,19 +144,6 @@ public:
         xTaskNotifyIndexedFromISR(task_, index, bits, eSetBits, &woken);
 
         return woken == pdTRUE;
-    }
-
-    /// Creates the one tiny bootstrap task, whose only job is to call
-    /// t.attach() then run(t), the caller's loop.  T is anything with an
-    /// attach(): a notifier, or a context that forwards it.  't' must outlive
-    /// the task.  Any other task creation and lifecycle is up to the caller
-    /// @param stack_depth in bytes
-    /// @return pdPASS on success
-    template <class T, void (*run)(T&)>
-    static BaseType_t start(T& t, const char* name, uint32_t stack_depth,
-        UBaseType_t priority, TaskHandle_t* handle = nullptr)
-    {
-        return xTaskCreate(bootstrap<T, run>, name, stack_depth, &t, priority, handle);
     }
 };
 
