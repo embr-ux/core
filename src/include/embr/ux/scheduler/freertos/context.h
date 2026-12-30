@@ -7,8 +7,38 @@
 
 namespace embr::ux::scheduler::freertos {
 
+namespace internal {
+
+// Notifier wrapper.  Handy since it's not templated so eventually (once it
+// graduates from internal) people can use this directly without idf/clock
+// dependencies
+class context
+{
+protected:
+    freertos::notifier notifier_{};
+
+public:
+    static constexpr uint32_t bit = freertos::notifier::bit;
+
+    /// The notifier underneath, for anything the forwards above don't cover
+    freertos::notifier& notifier() { return notifier_; }
+
+    /// Binds the calling task as the one that sleeps in wait() and gets
+    /// notified.  Call from the task that runs the loop, unless it was made
+    /// by freertos::notifier::start, which does this for you
+    void attach() { notifier_.attach(); }
+
+    /// Wakes the loop from task context, e.g. after another task reschedules
+    /// a poller.  Wakes a sleeping wait().  One landing while wait() isn't
+    /// sleeping stays pending, and the next wait() that sleeps returns early
+    /// once
+    void notify() { notifier_.notify(); }
+};
+
+}
+
 template <ESTD_CPP_CONCEPT(concepts::Clock) Clock>
-class context : public scheduler::context<Clock>
+class context : public scheduler::context<Clock>, public internal::context
 {
     using base_type = scheduler::context<Clock>;
 
@@ -26,11 +56,7 @@ public:
     /// tradeoff
     static constexpr prewake_type prewake = prewake_type(CONFIG_EMBR_UX_SCHEDULER_PREWAKE_US);
 
-    static constexpr uint32_t bit = freertos::notifier::bit;
-
 protected:
-    freertos::notifier notifier_{};
-
     /// What arm() last asked for, which wait() reports.  Zero means
     /// disarmed, and wait() doesn't sleep.  Nonzero doesn't promise the alarm
     /// is still armed, since a fired alarm disarms itself in hardware.  Only
@@ -49,17 +75,6 @@ protected:
     time_point next_target() const;
 
 public:
-    /// Binds the calling task as the one that sleeps in wait() and gets
-    /// notified.  Call from the task that runs the loop, unless it was made
-    /// by freertos::notifier::start, which does this for you
-    void attach() { notifier_.attach(); }
-
-    /// Wakes the loop from task context, e.g. after another task reschedules
-    /// a poller.  Wakes a sleeping wait().  One landing while wait() isn't
-    /// sleeping stays pending, and the next wait() that sleeps returns early
-    /// once
-    void notify() { notifier_.notify(); }
-
     constexpr uint32_t notified() const { return notified_; } 
     constexpr void notified(uint32_t v) { notified_ = v; } 
 
@@ -90,9 +105,6 @@ public:
 
     template <uint32_t friend_bits = 0>
     time_point wait_any() { notified_ = 0; return wait_any<friend_bits>(&notified_); }
-
-    /// The notifier underneath, for anything the forwards above don't cover
-    freertos::notifier& notifier() { return notifier_; }
 
     constexpr bool due() const { return due_; }
 };

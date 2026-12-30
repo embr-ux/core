@@ -70,7 +70,7 @@ public:
     /// @param value bit(s) which woke us up
     /// @return pdFALSE = timed out without notification
     template <uint32_t = bit>
-    static BaseType_t wait_one(
+    static bool wait_any(
         uint32_t* value = nullptr, TickType_t = portMAX_DELAY);
 
     /// Binds the calling task as the one that sleeps in wait() and gets

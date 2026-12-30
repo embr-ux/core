@@ -17,6 +17,8 @@ void run()
 {
     printf("== scheduler end to end, prewake %u us ==\n", (unsigned)idf::context::prewake.count());
 
+    idf::context ctx;
+
     // Bootstrap.  The first pass runs without a wake, which only
     // opportunistic answers to, and leaves everything asleep
     CHECK(ctx.init() == ESP_OK, "init");
@@ -41,7 +43,7 @@ void run()
         p10.origin = t0;
         p1.start(t0);
         p10.start(t0);
-        kick();
+        kick(ctx);
 
         for(int i = 0; i < 200 && (p1.r.n < p1.count || p10.r.n < p10.count); ++i) delay_ms(10);
         delay_ms(20);
@@ -64,7 +66,7 @@ void run()
     {
         s.want = clock::now() + us(5000);
         s.schedule(s.want);
-        kick();
+        kick(ctx);
 
         for(int i = 0; i < 200 && s.r.n < s.count; ++i) delay_ms(10);
         delay_ms(30);
@@ -78,11 +80,11 @@ void run()
     printf("cancel:\n");
     {
         one.schedule(clock::now() + us(300000));
-        kick();
+        kick(ctx);
         delay_ms(100);
 
         one.cancel();
-        kick();
+        kick(ctx);
         delay_ms(400);
 
         CHECK(one.r.n == 0, "cancelled alarm ran %d times", one.r.n);
@@ -101,7 +103,7 @@ void run()
             one.r.reset();
             one.want = clock::now() + us(outs[i]);
             one.schedule(one.want);
-            kick();
+            kick(ctx);
 
             delay_ms(outs[i] / 1000 + 50);
 
@@ -141,7 +143,7 @@ void run()
 
         for(int i = 0; i < 5; ++i)
         {
-            kick();
+            kick(ctx);
             delay_ms(20);
         }
 
@@ -170,7 +172,7 @@ void run()
     {
         c.want = clock::now() + us(20);
         c.schedule(c.want);
-        kick();
+        kick(ctx);
 
         for(int i = 0; i < 200 && c.r.n < c.count; ++i) delay_ms(10);
 

@@ -107,8 +107,6 @@ extern shot c;      ///< 20 us apart, 200 runs: nearer than a pass takes
 extern shot one;    ///< Runs once, reused section to section
 extern opp o;
 
-extern idf::context ctx;
-
 /// What the loop's latest pass elected
 extern volatile int64_t last_elected;
 
@@ -122,7 +120,7 @@ void loop(void*);
 void delay_ms(uint32_t ms);
 
 /// Wakes the loop having stamped when, for opportunistic's latency
-void kick();
+void kick(idf::context&);
 
 /// Lateness of each run must sit within bounds, and not wander
 void check_late(const char* name, const rec& r);

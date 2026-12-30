@@ -8,10 +8,10 @@ namespace detail {
 
 template <UBaseType_t index_, unsigned bit_>
 template <uint32_t bits>
-EMBR_UX_SCHED_INLINE BaseType_t notifier<index_, bit_>::wait_one(
+EMBR_UX_SCHED_INLINE bool notifier<index_, bit_>::wait_any(
     uint32_t* value, TickType_t timeout)
 {
-    return xTaskNotifyWaitIndexed(index, 0, bits, value, timeout);
+    return xTaskNotifyWaitIndexed(index, 0, bits, value, timeout) == pdTRUE;
 }
 
 template <UBaseType_t index_, unsigned bit_>
@@ -23,9 +23,7 @@ uint32_t notifier<index_, bit_>::wait()
 
     // A notify carrying only bits outside 'mask', other users', wakes us
     // early.  Go back to sleep
-    while(wait_one<mask>(&value, portMAX_DELAY) != pdTRUE ||
-        (value & mask) == 0)
-    {}
+    while(!wait_any<mask>(&value, portMAX_DELAY) || (value & mask) == 0);
 
     return value;
 }
@@ -43,8 +41,7 @@ uint32_t notifier<index_, bit_>::wait(TickType_t timeout)
     // early.  Go back to sleep for whatever is left of 'timeout'
     for(;;)
     {
-        if(wait_one<mask>(&value, remaining) == pdTRUE &&
-            (value & mask) != 0)
+        if(wait_any<mask>(&value, remaining) && (value & mask) != 0)
             return value;
 
         const TickType_t elapsed = xTaskGetTickCount() - start;

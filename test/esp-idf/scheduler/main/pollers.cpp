@@ -75,8 +75,6 @@ shot c(us(20), 200);
 shot one(us(0), 1);
 opp o;
 
-idf::context ctx;
-
 volatile int64_t last_elected = -1;
 volatile int reported = 0;
 
@@ -125,7 +123,7 @@ void loop(void* arg)
 // never waits on a tick
 void delay_ms(uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms) + 1); }
 
-void kick()
+void kick(idf::context& ctx)
 {
     o.notified = T(clock::now());
     ctx.notify();
