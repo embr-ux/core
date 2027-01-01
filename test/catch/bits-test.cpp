@@ -792,3 +792,16 @@ TEST_CASE("bits v2: two byte fast path")
         REQUIRE(w1[0] == 0xC0);
     }
 }
+
+
+TEST_CASE("lsb")
+{
+    const uint8_t one[1] = { 0x21 };
+
+    //REQUIRE(bits::read<uint16_t, bits::bit_order::lsb>(one, 7, 8) == 0x21);
+    REQUIRE(bits::read<uint16_t, bits::bit_order::lsb>(one, 7, 4) == 1);
+
+    const uint8_t two[2] = { 0xB4, 0x2D };
+
+    //REQUIRE(bits::read<uint16_t, bits::bit_order::lsb>(two, 7, 16) == 0xB42D);
+}
